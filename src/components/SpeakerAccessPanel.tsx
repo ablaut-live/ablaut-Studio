@@ -6,6 +6,15 @@ import { FormEvent, useCallback, useEffect, useRef, useState } from 'react'
 import { AudioEffectToggle } from '@/components/AudioEffectToggle'
 import { Field, Hint } from '@/components/FormFields'
 import { SettingsPanel } from '@/components/SettingsPanel'
+import {
+  describeDeviceMatch,
+  devicePresetsAvailable,
+  loadDevicePreset,
+  resolveDevice,
+  saveDevicePreset,
+  sortCamerasForMixer,
+  videoConstraints,
+} from '@/lib/speaker-devices'
 
 type SpeakerAccessPanelProps = {
   audioQualityDefaults?: AudioQualityControls
@@ -13,6 +22,7 @@ type SpeakerAccessPanelProps = {
   eventSlug: string
   hasAccess: boolean
   passwordRequired: boolean
+  videoEnabled?: boolean
 }
 
 type AudioQualityControls = {
@@ -28,6 +38,33 @@ type SpeakerTokenResponse = {
 }
 
 type PublishState = 'idle' | 'loading-devices' | 'connecting' | 'publishing' | 'error'
+
+/**
+ * Silence detection misjudges a programme mix and can clip the first syllable
+ * after a pause, which is exactly when a translator is listening hardest.
+ * RED is cheap packet-loss redundancy, worth it on a long-haul connection.
+ */
+const audioPublishOptions = {
+  dtx: false,
+  name: 'speaker-microphone',
+  red: true,
+}
+
+/**
+ * The translator is reading lips: sacrifice detail before frame rate, and use
+ * H.264 so every translator laptop decodes in hardware. Simulcast lets a poor
+ * connection drop resolution instead of freezing.
+ */
+const videoPublishOptions = {
+  degradationPreference: 'maintain-framerate' as RTCDegradationPreference,
+  name: 'speaker-camera',
+  simulcast: true,
+  videoCodec: 'h264' as const,
+  videoEncoding: {
+    maxBitrate: 2_500_000,
+    maxFramerate: 25,
+  },
+}
 
 async function resolvePublishedMicrophoneTrackSid(room: Room): Promise<string | undefined> {
   const existing = room.localParticipant.getTrackPublication(Track.Source.Microphone)?.trackSid
@@ -62,28 +99,39 @@ export function SpeakerAccessPanel({
   eventSlug,
   hasAccess: initialHasAccess,
   passwordRequired,
+  videoEnabled = false,
 }: SpeakerAccessPanelProps) {
   const roomRef = useRef<Room | null>(null)
+  const wakeLockRef = useRef<WakeLockSentinel | null>(null)
+  const [cameras, setCameras] = useState<MediaDeviceInfo[]>([])
+  const [deviceNotices, setDeviceNotices] = useState<string[]>([])
   const [error, setError] = useState<string | null>(null)
   const [hasAccess, setHasAccess] = useState(initialHasAccess || !passwordRequired)
   const [loading, setLoading] = useState(false)
   const [microphones, setMicrophones] = useState<MediaDeviceInfo[]>([])
+  const [presetsUsable, setPresetsUsable] = useState(true)
   const [publishMessage, setPublishMessage] = useState<string | null>(null)
   const [publishState, setPublishState] = useState<PublishState>('idle')
   const [password, setPassword] = useState('')
+  const [selectedCameraID, setSelectedCameraID] = useState('')
   const [selectedDeviceID, setSelectedDeviceID] = useState('')
+  const [videoPublishError, setVideoPublishError] = useState<string | null>(null)
   const [audioQuality, setAudioQuality] = useState<AudioQualityControls>({
     autoGainControl: audioQualityDefaults?.autoGainControl ?? false,
     echoCancellation: audioQualityDefaults?.echoCancellation ?? false,
     noiseSuppression: audioQualityDefaults?.noiseSuppression ?? false,
   })
 
+  const busy = publishState === 'connecting' || publishState === 'publishing'
+
   const audioConstraints = useCallback((deviceID?: string): MediaTrackConstraints => {
     return {
       autoGainControl: audioQuality.autoGainControl,
+      channelCount: 1,
       deviceId: deviceID ? { exact: deviceID } : undefined,
       echoCancellation: audioQuality.echoCancellation,
       noiseSuppression: audioQuality.noiseSuppression,
+      sampleRate: 48000,
     }
   }, [audioQuality])
 
@@ -98,36 +146,109 @@ export function SpeakerAccessPanel({
     return () => {
       roomRef.current?.disconnect()
       roomRef.current = null
+      void wakeLockRef.current?.release()
+      wakeLockRef.current = null
     }
   }, [])
 
-  const loadMicrophones = useCallback(async () => {
+  /**
+   * Restore the remembered selection, but never publish on its own: the
+   * operator presses go-live, so an open tab is never accidentally on air.
+   */
+  const restorePreset = useCallback(
+    (availableMicrophones: MediaDeviceInfo[], availableCameras: MediaDeviceInfo[]) => {
+      const preset = loadDevicePreset(eventSlug, channelSlug)
+
+      if (!preset) {
+        return [] as string[]
+      }
+
+      const notices: string[] = []
+
+      const micMatch = resolveDevice(preset.micId, preset.micLabel, availableMicrophones)
+
+      if (micMatch.status !== 'none' && micMatch.status !== 'missing') {
+        setSelectedDeviceID(micMatch.device.deviceId)
+      }
+
+      const micNotice = describeDeviceMatch(micMatch, 'microphone')
+
+      if (micNotice) {
+        notices.push(micNotice)
+      }
+
+      if (videoEnabled) {
+        const cameraMatch = resolveDevice(preset.camId, preset.camLabel, availableCameras)
+
+        if (cameraMatch.status !== 'none' && cameraMatch.status !== 'missing') {
+          setSelectedCameraID(cameraMatch.device.deviceId)
+        }
+
+        const cameraNotice = describeDeviceMatch(cameraMatch, 'camera')
+
+        if (cameraNotice) {
+          notices.push(cameraNotice)
+        }
+      }
+
+      return notices
+    },
+    [channelSlug, eventSlug, videoEnabled],
+  )
+
+  const loadDevices = useCallback(async () => {
     if (!navigator.mediaDevices?.enumerateDevices) {
       setPublishState('error')
-      setPublishMessage('This browser does not expose microphone device selection.')
+      setPublishMessage('This browser does not expose device selection.')
       return
     }
 
     setPublishState('loading-devices')
-    setPublishMessage('Loading microphones...')
+    setPublishMessage(videoEnabled ? 'Loading microphones and cameras...' : 'Loading microphones...')
 
     try {
       await navigator.mediaDevices.getUserMedia({
         audio: audioConstraints(),
+        video: videoEnabled,
       })
 
       const devices = await navigator.mediaDevices.enumerateDevices()
       const audioInputs = devices.filter((device) => device.kind === 'audioinput')
+      const videoInputs = videoEnabled
+        ? sortCamerasForMixer(devices.filter((device) => device.kind === 'videoinput'))
+        : []
+
       setMicrophones(audioInputs)
+      setCameras(videoInputs)
       setSelectedDeviceID((current) => current || audioInputs[0]?.deviceId || '')
+      setSelectedCameraID((current) => current || videoInputs[0]?.deviceId || '')
+
+      const usable = devicePresetsAvailable()
+      setPresetsUsable(usable)
+
+      const notices = usable
+        ? restorePreset(audioInputs, videoInputs)
+        : ['Saved device choices are unavailable in this window, so the list starts from scratch each time.']
+
+      setDeviceNotices(notices)
       setPublishState('idle')
-      setPublishMessage(audioInputs.length > 0 ? 'Choose a microphone, then start publishing.' : 'No microphone was found.')
+      setPublishMessage(
+        audioInputs.length > 0
+          ? videoEnabled
+            ? 'Choose a microphone and camera, then start publishing.'
+            : 'Choose a microphone, then start publishing.'
+          : 'No microphone was found.',
+      )
     } catch (loadError) {
-      console.error('Unable to load microphones', loadError)
+      console.error('Unable to load capture devices', loadError)
       setPublishState('error')
-      setPublishMessage('Microphone permission was denied or no microphone is available.')
+      setPublishMessage(
+        videoEnabled
+          ? 'Microphone or camera permission was denied, or no device is available.'
+          : 'Microphone permission was denied or no microphone is available.',
+      )
     }
-  }, [audioConstraints])
+  }, [audioConstraints, restorePreset, videoEnabled])
 
   useEffect(() => {
     if (!passwordRequired && initialHasAccess) {
@@ -147,9 +268,70 @@ export function SpeakerAccessPanel({
 
   useEffect(() => {
     if (hasAccess) {
-      void loadMicrophones()
+      void loadDevices()
     }
-  }, [hasAccess, loadMicrophones])
+  }, [hasAccess, loadDevices])
+
+  /**
+   * vMix virtual devices disappear and come back when vMix restarts. Re-read
+   * the list so the feed can recover instead of ending quietly.
+   */
+  useEffect(() => {
+    if (!hasAccess || !navigator.mediaDevices?.addEventListener) {
+      return
+    }
+
+    const handler = () => {
+      if (publishState === 'publishing') {
+        return
+      }
+
+      void loadDevices()
+    }
+
+    navigator.mediaDevices.addEventListener('devicechange', handler)
+
+    return () => {
+      navigator.mediaDevices.removeEventListener('devicechange', handler)
+    }
+  }, [hasAccess, loadDevices, publishState])
+
+  function rememberSelection(micID: string, cameraID: string) {
+    if (!presetsUsable) {
+      return
+    }
+
+    saveDevicePreset(eventSlug, channelSlug, {
+      cam: cameras.find((device) => device.deviceId === cameraID) ?? null,
+      mic: microphones.find((device) => device.deviceId === micID) ?? null,
+    })
+  }
+
+  function chooseMicrophone(deviceID: string) {
+    setSelectedDeviceID(deviceID)
+    rememberSelection(deviceID, selectedCameraID)
+  }
+
+  function chooseCamera(deviceID: string) {
+    setSelectedCameraID(deviceID)
+    rememberSelection(selectedDeviceID, deviceID)
+  }
+
+  /**
+   * A backgrounded tab is fine: Chrome does not throttle an active WebRTC
+   * session behind another window. Sleep and screen lock do cut capture.
+   */
+  async function holdWakeLock() {
+    if (!('wakeLock' in navigator)) {
+      return
+    }
+
+    try {
+      wakeLockRef.current = await navigator.wakeLock.request('screen')
+    } catch {
+      // The on-air indicator is the real safeguard; carry on without the lock.
+    }
+  }
 
   async function submitPassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -186,6 +368,7 @@ export function SpeakerAccessPanel({
       return
     }
 
+    setVideoPublishError(null)
     setPublishState('connecting')
     setPublishMessage('Requesting speaker token...')
 
@@ -227,16 +410,18 @@ export function SpeakerAccessPanel({
         autoSubscribe: true,
       })
 
+      // Audio first, and on its own publish: if the camera fails, translation
+      // must still go out.
       await room.localParticipant.setMicrophoneEnabled(
         true,
         audioConstraints(selectedDeviceID),
-        {
-          name: 'speaker-microphone',
-        },
+        audioPublishOptions,
       )
 
       setPublishState('publishing')
       setPublishMessage('Publishing microphone audio with the selected audio quality controls.')
+
+      void holdWakeLock()
 
       const audioTrackId = await resolvePublishedMicrophoneTrackSid(room)
 
@@ -251,6 +436,33 @@ export function SpeakerAccessPanel({
         },
         method: 'POST',
       })
+
+      if (videoEnabled && selectedCameraID) {
+        try {
+          await room.localParticipant.setCameraEnabled(
+            true,
+            videoConstraints(selectedCameraID),
+            videoPublishOptions,
+          )
+
+          // Tell the encoder this is motion, not detail.
+          const cameraTrack = room.localParticipant.getTrackPublication(Track.Source.Camera)?.track
+
+          if (cameraTrack?.mediaStreamTrack) {
+            cameraTrack.mediaStreamTrack.contentHint = 'motion'
+          }
+
+          setPublishMessage('Publishing microphone audio and stage video to this channel.')
+        } catch (cameraError) {
+          console.error('Camera publishing failed', cameraError)
+          const cameraMessage = cameraError instanceof Error ? cameraError.message : null
+          setVideoPublishError(
+            cameraMessage
+              ? `Audio is live, but the camera failed: ${cameraMessage}`
+              : 'Audio is live, but the camera failed to publish. Translators can use the audio channel.',
+          )
+        }
+      }
     } catch (publishError) {
       console.error('Speaker publishing failed', publishError)
       const message = publishError instanceof Error ? publishError.message : null
@@ -276,6 +488,9 @@ export function SpeakerAccessPanel({
   function stopPublishing() {
     roomRef.current?.disconnect()
     roomRef.current = null
+    void wakeLockRef.current?.release()
+    wakeLockRef.current = null
+    setVideoPublishError(null)
     setPublishState('idle')
     setPublishMessage('Publishing stopped.')
   }
@@ -322,8 +537,8 @@ export function SpeakerAccessPanel({
       <Field label="Microphone">
         <select
           className="us-input"
-          disabled={publishState === 'connecting' || publishState === 'publishing'}
-          onChange={(event) => setSelectedDeviceID(event.target.value)}
+          disabled={busy}
+          onChange={(event) => chooseMicrophone(event.target.value)}
           value={selectedDeviceID}
         >
           {microphones.length === 0 ? <option value="">No microphone loaded</option> : null}
@@ -334,14 +549,40 @@ export function SpeakerAccessPanel({
           ))}
         </select>
       </Field>
+      {videoEnabled ? (
+        <Field label="Camera">
+          <select
+            className="us-input"
+            disabled={busy}
+            onChange={(event) => chooseCamera(event.target.value)}
+            value={selectedCameraID}
+          >
+            {cameras.length === 0 ? <option value="">No camera loaded</option> : null}
+            {cameras.map((device, index) => (
+              <option key={device.deviceId || index} value={device.deviceId}>
+                {device.label || `Camera ${index + 1}`}
+              </option>
+            ))}
+          </select>
+        </Field>
+      ) : null}
+      {deviceNotices.length > 0 ? (
+        <div className="space-y-1">
+          {deviceNotices.map((notice) => (
+            <p className="text-sm leading-6" key={notice} style={{ color: 'var(--us-danger)' }}>
+              {notice}
+            </p>
+          ))}
+        </div>
+      ) : null}
       <div className="flex flex-col gap-3 sm:flex-row">
         <button
           type="button"
           className="us-button-secondary px-5 py-3 text-sm font-medium"
-          disabled={publishState === 'loading-devices' || publishState === 'connecting' || publishState === 'publishing'}
-          onClick={loadMicrophones}
+          disabled={publishState === 'loading-devices' || busy}
+          onClick={loadDevices}
         >
-          Refresh microphones
+          {videoEnabled ? 'Refresh devices' : 'Refresh microphones'}
         </button>
         {publishState === 'publishing' ? (
           <button type="button" className="us-button-primary px-5 py-3 text-sm font-medium" onClick={stopPublishing}>
@@ -354,13 +595,22 @@ export function SpeakerAccessPanel({
             disabled={publishState === 'loading-devices' || publishState === 'connecting'}
             onClick={startPublishing}
           >
-            {publishState === 'connecting' ? 'Starting...' : 'Start publishing audio'}
+            {publishState === 'connecting'
+              ? 'Starting...'
+              : videoEnabled
+                ? 'Start publishing audio and video'
+                : 'Start publishing audio'}
           </button>
         )}
       </div>
       {publishMessage ? (
         <p className="text-sm leading-6" style={{ color: publishState === 'error' ? 'var(--us-danger)' : 'var(--us-muted)' }}>
           {publishMessage}
+        </p>
+      ) : null}
+      {videoPublishError ? (
+        <p className="text-sm leading-6" style={{ color: 'var(--us-danger)' }}>
+          {videoPublishError}
         </p>
       ) : null}
 
@@ -372,7 +622,7 @@ export function SpeakerAccessPanel({
         <div className="mt-3 space-y-3">
           <AudioEffectToggle
             checked={audioQuality.echoCancellation}
-            disabled={publishState === 'publishing' || publishState === 'connecting'}
+            disabled={busy}
             hint="Off by default to avoid music distortion"
             label="Echo cancellation"
             onChange={(checked) => updateAudioQuality('echoCancellation', checked)}
@@ -380,7 +630,7 @@ export function SpeakerAccessPanel({
           />
           <AudioEffectToggle
             checked={audioQuality.noiseSuppression}
-            disabled={publishState === 'publishing' || publishState === 'connecting'}
+            disabled={busy}
             hint="Off by default for natural source audio"
             label="Noise suppression"
             onChange={(checked) => updateAudioQuality('noiseSuppression', checked)}
@@ -388,7 +638,7 @@ export function SpeakerAccessPanel({
           />
           <AudioEffectToggle
             checked={audioQuality.autoGainControl}
-            disabled={publishState === 'publishing' || publishState === 'connecting'}
+            disabled={busy}
             hint="Off by default to preserve dynamics"
             label="Auto gain control"
             onChange={(checked) => updateAudioQuality('autoGainControl', checked)}

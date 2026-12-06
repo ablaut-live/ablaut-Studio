@@ -132,6 +132,7 @@ export default async function SpeakPage({ params }: PageProps) {
               eventSlug={eventSlug}
               hasAccess={hasSpeakerSession}
               passwordRequired={passwordRequired}
+              videoEnabled={context.channel.videoEnabled === true}
             />
           ) : (
             <article className="us-panel px-6 py-7">

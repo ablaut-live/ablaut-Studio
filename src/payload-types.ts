@@ -359,6 +359,10 @@ export interface Channel {
    * Enable LL-HLS compatibility fallback for this channel.
    */
   hlsEnabled?: boolean | null;
+  /**
+   * Show a camera picker on the speaker page and publish stage video alongside the audio. For translators who cannot see the stage.
+   */
+  videoEnabled?: boolean | null;
   icecastFallbackUrl?: string | null;
   /**
    * Auto-generated HLS manifest URL when egress is active.
@@ -685,6 +689,7 @@ export interface ChannelsSelect<T extends boolean = true> {
   livekitRoomName?: T;
   webrtcEnabled?: T;
   hlsEnabled?: T;
+  videoEnabled?: T;
   icecastFallbackUrl?: T;
   hlsPlaybackUrl?: T;
   hlsEgressStatus?: T;

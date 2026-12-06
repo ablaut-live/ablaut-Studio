@@ -16,6 +16,7 @@ import * as migration_20260905_120000_user_recent_events from './20260905_120000
 import * as migration_20261001_120000_private_links from './20261001_120000_private_links';
 import * as migration_20261101_120000_organization_public_key from './20261101_120000_organization_public_key';
 import * as migration_20261102_120000_backfill_public_ids from './20261102_120000_backfill_public_ids';
+import * as migration_20261206_120000_channel_video_enabled from './20261206_120000_channel_video_enabled';
 
 export const migrations = [
   {
@@ -107,5 +108,10 @@ export const migrations = [
     up: migration_20261102_120000_backfill_public_ids.up,
     down: migration_20261102_120000_backfill_public_ids.down,
     name: '20261102_120000_backfill_public_ids'
+  },
+  {
+    up: migration_20261206_120000_channel_video_enabled.up,
+    down: migration_20261206_120000_channel_video_enabled.down,
+    name: '20261206_120000_channel_video_enabled'
   },
 ];

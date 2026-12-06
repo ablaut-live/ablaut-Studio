@@ -75,6 +75,13 @@ export function ChannelForm({
           label="Compatibility"
           name="hlsEnabled"
         />
+        <SwitchField
+          defaultChecked={channel?.videoEnabled ?? false}
+          hint="For translators who cannot see the stage."
+          label="Stage video"
+          name="videoEnabled"
+          note="Adds a camera picker to the speaker page and sends video with the audio."
+        />
       </div>
 
       <div>
