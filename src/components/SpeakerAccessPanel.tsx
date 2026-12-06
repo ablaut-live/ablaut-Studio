@@ -1,11 +1,26 @@
 'use client'
 
-import { ParticipantEvent, Room, RoomEvent, Track, type LocalTrackPublication } from 'livekit-client'
+import {
+  LocalAudioTrack,
+  ParticipantEvent,
+  Room,
+  RoomEvent,
+  Track,
+  type LocalTrackPublication,
+} from 'livekit-client'
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react'
 
 import { AudioEffectToggle } from '@/components/AudioEffectToggle'
 import { Field, Hint } from '@/components/FormFields'
 import { SettingsPanel } from '@/components/SettingsPanel'
+import { SpeakerDynamicsControls } from '@/components/SpeakerDynamicsControls'
+import {
+  createDynamicsChain,
+  DEFAULT_DYNAMICS,
+  type DynamicsChain,
+  type DynamicsMeter,
+  type DynamicsSettings,
+} from '@/lib/speaker-dynamics'
 import {
   describeDeviceMatch,
   devicePresetsAvailable,
@@ -101,8 +116,11 @@ export function SpeakerAccessPanel({
   passwordRequired,
   videoEnabled = false,
 }: SpeakerAccessPanelProps) {
+  const dynamicsRef = useRef<DynamicsChain | null>(null)
   const roomRef = useRef<Room | null>(null)
   const wakeLockRef = useRef<WakeLockSentinel | null>(null)
+  const [dynamics, setDynamics] = useState<DynamicsSettings>(DEFAULT_DYNAMICS)
+  const [dynamicsMeter, setDynamicsMeter] = useState<DynamicsMeter | null>(null)
   const [cameras, setCameras] = useState<MediaDeviceInfo[]>([])
   const [deviceNotices, setDeviceNotices] = useState<string[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -115,6 +133,7 @@ export function SpeakerAccessPanel({
   const [password, setPassword] = useState('')
   const [selectedCameraID, setSelectedCameraID] = useState('')
   const [selectedDeviceID, setSelectedDeviceID] = useState('')
+  const [dynamicsError, setDynamicsError] = useState<string | null>(null)
   const [videoPublishError, setVideoPublishError] = useState<string | null>(null)
   const [audioQuality, setAudioQuality] = useState<AudioQualityControls>({
     autoGainControl: audioQualityDefaults?.autoGainControl ?? false,
@@ -135,6 +154,8 @@ export function SpeakerAccessPanel({
     }
   }, [audioQuality])
 
+  const dynamicsActive = dynamics.compressorEnabled || dynamics.gateEnabled
+
   function updateAudioQuality(key: keyof AudioQualityControls, value: boolean) {
     setAudioQuality((current) => ({
       ...current,
@@ -142,14 +163,53 @@ export function SpeakerAccessPanel({
     }))
   }
 
+  /**
+   * Parameters go to the live chain immediately, so the operator can set the
+   * threshold while the speaker is actually talking. Nothing here needs a
+   * republish, unlike the capture-level toggles below.
+   *
+   * Turning the compressor on turns auto gain control off. Two automatic gain
+   * stages fight each other, and the browser's is the one you cannot see.
+   */
+  function updateDynamics(next: DynamicsSettings) {
+    setDynamics(next)
+    dynamicsRef.current?.update(next)
+
+    if (next.compressorEnabled && audioQuality.autoGainControl) {
+      setAudioQuality((current) => ({ ...current, autoGainControl: false }))
+    }
+  }
+
   useEffect(() => {
     return () => {
       roomRef.current?.disconnect()
       roomRef.current = null
+      void dynamicsRef.current?.close()
+      dynamicsRef.current = null
       void wakeLockRef.current?.release()
       wakeLockRef.current = null
     }
   }, [])
+
+  // Meters only run while something is being processed. Ten frames a second is
+  // enough to set a threshold by and costs nothing.
+  useEffect(() => {
+    if (publishState !== 'publishing' || !dynamicsRef.current) {
+      return
+    }
+
+    const timer = window.setInterval(() => {
+      const reading = dynamicsRef.current?.readMeter()
+
+      if (reading) {
+        setDynamicsMeter(reading)
+      }
+    }, 100)
+
+    return () => {
+      window.clearInterval(timer)
+    }
+  }, [publishState])
 
   /**
    * Restore the remembered selection, but never publish on its own: the
@@ -368,6 +428,7 @@ export function SpeakerAccessPanel({
       return
     }
 
+    setDynamicsError(null)
     setVideoPublishError(null)
     setPublishState('connecting')
     setPublishMessage('Requesting speaker token...')
@@ -412,11 +473,44 @@ export function SpeakerAccessPanel({
 
       // Audio first, and on its own publish: if the camera fails, translation
       // must still go out.
-      await room.localParticipant.setMicrophoneEnabled(
-        true,
-        audioConstraints(selectedDeviceID),
-        audioPublishOptions,
-      )
+      if (dynamicsActive) {
+        // Open the device ourselves so the signal can be routed through the
+        // gate and compressor before it reaches the encoder. Publishing the
+        // processed track with source Microphone keeps the HLS egress lookup
+        // and the rest of the app working as before.
+        const captureStream = await navigator.mediaDevices.getUserMedia({
+          audio: audioConstraints(selectedDeviceID),
+        })
+
+        try {
+          const chain = await createDynamicsChain(captureStream.getAudioTracks()[0], dynamics)
+          dynamicsRef.current = chain
+
+          await room.localParticipant.publishTrack(
+            new LocalAudioTrack(chain.outputTrack, undefined, true),
+            { ...audioPublishOptions, source: Track.Source.Microphone },
+          )
+        } catch (chainError) {
+          // Never publish silence because the processing failed. Fall back to
+          // the plain microphone and say so.
+          console.error('Dynamics chain failed, publishing the raw microphone', chainError)
+          await dynamicsRef.current?.close()
+          dynamicsRef.current = null
+
+          await room.localParticipant.publishTrack(
+            new LocalAudioTrack(captureStream.getAudioTracks()[0], undefined, true),
+            { ...audioPublishOptions, source: Track.Source.Microphone },
+          )
+
+          setDynamicsError('Compressor and gate could not start, so the microphone is publishing unprocessed.')
+        }
+      } else {
+        await room.localParticipant.setMicrophoneEnabled(
+          true,
+          audioConstraints(selectedDeviceID),
+          audioPublishOptions,
+        )
+      }
 
       setPublishState('publishing')
       setPublishMessage('Publishing microphone audio with the selected audio quality controls.')
@@ -488,8 +582,11 @@ export function SpeakerAccessPanel({
   function stopPublishing() {
     roomRef.current?.disconnect()
     roomRef.current = null
+    void dynamicsRef.current?.close()
+    dynamicsRef.current = null
     void wakeLockRef.current?.release()
     wakeLockRef.current = null
+    setDynamicsMeter(null)
     setVideoPublishError(null)
     setPublishState('idle')
     setPublishMessage('Publishing stopped.')
@@ -638,12 +735,30 @@ export function SpeakerAccessPanel({
           />
           <AudioEffectToggle
             checked={audioQuality.autoGainControl}
-            disabled={busy}
-            hint="Off by default to preserve dynamics"
+            disabled={busy || dynamics.compressorEnabled}
+            hint={
+              dynamics.compressorEnabled
+                ? 'Turned off while the compressor is on, so the two do not fight'
+                : 'Off by default to preserve dynamics'
+            }
             label="Auto gain control"
             onChange={(checked) => updateAudioQuality('autoGainControl', checked)}
             tone="green"
           />
+        </div>
+
+        <div className="mt-4 border-t pt-4" style={{ borderColor: 'var(--us-border)' }}>
+          <SpeakerDynamicsControls meter={dynamicsMeter} onChange={updateDynamics} settings={dynamics} />
+          {dynamicsError ? (
+            <p className="mt-2 text-sm leading-6" style={{ color: 'var(--us-danger)' }}>
+              {dynamicsError}
+            </p>
+          ) : null}
+          {dynamicsActive && publishState === 'publishing' && !dynamicsRef.current ? (
+            <p className="mt-2 text-sm leading-6" style={{ color: 'var(--us-muted)' }}>
+              Turned on after publishing started. Stop and start again to put it in the signal path.
+            </p>
+          ) : null}
         </div>
       </div>
     </SettingsPanel>
