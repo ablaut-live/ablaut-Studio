@@ -170,6 +170,15 @@ export const Channels: CollectionConfig = {
                     description: 'Enable LL-HLS compatibility fallback for this channel.',
                   },
                 },
+                {
+                  name: 'videoEnabled',
+                  type: 'checkbox',
+                  defaultValue: false,
+                  admin: {
+                    description:
+                      'Show a camera picker on the speaker page and publish stage video alongside the audio. For translators who cannot see the stage.',
+                  },
+                },
               ],
             },
             {
