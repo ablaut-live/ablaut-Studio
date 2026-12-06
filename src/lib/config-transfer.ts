@@ -49,7 +49,6 @@ type ExportedChannel = Pick<
   Channel,
   | 'description'
   | 'enabled'
-  | 'hlsEnabled'
   | 'icecastFallbackUrl'
   | 'languageCode'
   | 'languageLabel'
@@ -188,7 +187,6 @@ function channelConfig(channel: Channel): ExportedChannel {
     description: channel.description,
     enabled: channel.enabled,
     eventSlug: event?.slug ?? String(channel.event),
-    hlsEnabled: channel.hlsEnabled,
     icecastFallbackUrl: channel.icecastFallbackUrl,
     languageCode: channel.languageCode,
     languageLabel: channel.languageLabel,

@@ -119,3 +119,13 @@ export function bindMediaSession(binding: MediaSessionBinding): () => void {
     clearMediaSession()
   }
 }
+
+export function isLikelySafariBrowser(): boolean {
+  if (typeof navigator === 'undefined') {
+    return false
+  }
+
+  const userAgent = navigator.userAgent
+
+  return /Safari/i.test(userAgent) && !/Chrome|CriOS|FxiOS|EdgiOS/i.test(userAgent)
+}

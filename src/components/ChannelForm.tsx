@@ -70,12 +70,6 @@ export function ChannelForm({
           name="webrtcEnabled"
         />
         <SwitchField
-          defaultChecked={channel?.hlsEnabled ?? true}
-          hint="A few seconds behind, but works almost everywhere."
-          label="Compatibility"
-          name="hlsEnabled"
-        />
-        <SwitchField
           defaultChecked={channel?.videoEnabled ?? false}
           hint="For translators who cannot see the stage."
           label="Stage video"

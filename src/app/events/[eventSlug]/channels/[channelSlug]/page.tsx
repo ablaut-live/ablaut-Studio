@@ -110,11 +110,7 @@ export default async function ChannelDetailPage({ params, searchParams }: PagePr
     slug: 'site-settings',
     overrideAccess: true,
   })
-  const streamInfo = resolveChannelStreamInfo({
-    channel: channelSettings,
-    event: eventRecord,
-    settings,
-  })
+  const streamInfo = resolveChannelStreamInfo({ channel: channelSettings })
 
   const publicBaseUrl = await getRequestBaseUrl()
   const eventSegment = effectiveEventSegment(eventRecord)
@@ -213,10 +209,6 @@ export default async function ChannelDetailPage({ params, searchParams }: PagePr
           </div>
           <div className="mt-4 flex flex-wrap gap-2">
             {streamInfo.webrtcAvailable ? <span className="us-chip us-chip-blue">WebRTC available</span> : <span className="us-chip us-chip-warning">WebRTC off</span>}
-            {streamInfo.hlsAvailable ? <span className="us-chip us-chip-blue">HLS available</span> : null}
-            {streamInfo.hlsEgressStatus === 'live' ? <span className="us-chip us-chip-muted">HLS live</span> : null}
-            {streamInfo.hlsEgressStatus === 'starting' ? <span className="us-chip us-chip-muted">HLS starting</span> : null}
-            {streamInfo.hlsEgressStatus === 'error' ? <span className="us-chip us-chip-warning">HLS error</span> : null}
             {streamInfo.fallbackUrl ? <span className="us-chip us-chip-blue">External fallback</span> : null}
           </div>
         </article>

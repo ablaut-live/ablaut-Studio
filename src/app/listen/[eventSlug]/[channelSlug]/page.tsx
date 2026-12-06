@@ -6,13 +6,7 @@ import { Layout } from '@/components/Layout'
 import { ListenerConnectPanel } from '@/components/ListenerConnectPanel'
 import { getListenerSessionCookieName, verifyListenerSessionToken } from '@/lib/listener-password'
 import { formatEventChannelTitle } from '@/lib/branding'
-import { getRequestBaseUrl } from '@/lib/links'
 import { getPublicChannelContext, isListenerPubliclyAvailable } from '@/lib/public-channel'
-import {
-  buildHlsManifestUrl,
-  resolveHlsPlaylistName,
-  resolveHlsPublicBaseUrl,
-} from '@/lib/streaming/build-hls-url'
 import { resolveChannelStreamInfo } from '@/lib/streaming/resolve-channel-stream'
 
 type PageProps = {
@@ -44,23 +38,7 @@ export default async function ListenPage({ params }: PageProps) {
   const cookieStore = await cookies()
   const listenerSession = cookieStore.get(getListenerSessionCookieName(eventSlug, channelSlug))?.value
   const hasListenerSession = verifyListenerSessionToken(eventSlug, channelSlug, listenerSession)
-  const requestBaseUrl = await getRequestBaseUrl()
-  const streamInfo = resolveChannelStreamInfo({
-    channel: context.channel,
-    event: context.event,
-    preferSafariCompatibility: true,
-    requestBaseUrl,
-    settings: context.settings,
-  })
-  const hlsCandidateUrl =
-    context.channel.hlsEnabled === true
-      ? buildHlsManifestUrl(
-          eventSlug,
-          channelSlug,
-          resolveHlsPublicBaseUrl(context.settings, requestBaseUrl),
-          resolveHlsPlaylistName(context.settings),
-        )
-      : null
+  const streamInfo = resolveChannelStreamInfo({ channel: context.channel })
 
   return (
     <Layout hideHeader requireAuth={false} title="Listen">
@@ -89,9 +67,6 @@ export default async function ListenPage({ params }: PageProps) {
                 eventTitle={eventTitle}
                 fallbackUrl={streamInfo?.fallbackUrl}
                 hasListenerSession={hasListenerSession}
-                hlsEnabled={context?.channel.hlsEnabled}
-                hlsEgressStatus={streamInfo?.hlsEgressStatus ?? null}
-                hlsUrl={streamInfo?.hlsUrl ?? hlsCandidateUrl}
                 listenerPasswordEnabled={context?.event.listenerPasswordEnabled}
                 listenerTokenMode={context?.channel.listenerTokenMode}
                 webrtcEnabled={context?.channel.webrtcEnabled}

@@ -3,15 +3,15 @@
 import { Room, RoomEvent, Track, type RemoteParticipant, type RemoteTrack, type RemoteTrackPublication } from 'livekit-client'
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react'
 
-import { HlsAudioPlayer, isLikelySafariBrowser, unlockBrowserAudioPlayback } from '@/components/HlsAudioPlayer'
+import { CompatibilityAudioPlayer, unlockBrowserAudioPlayback } from '@/components/CompatibilityAudioPlayer'
 import { LiveAudioPlayerShell } from '@/components/LiveAudioPlayerShell'
 import {
   bindMediaSession,
   configureMediaPlaybackSession,
+  isLikelySafariBrowser,
   isMobileWebListener,
   resolveDefaultArtworkUrl,
 } from '@/lib/streaming/media-session'
-import { toLiveHlsManifestUrl } from '@/lib/streaming/ll-hls-config'
 
 type ListenerConnectPanelProps = {
   channelName: string
@@ -20,9 +20,6 @@ type ListenerConnectPanelProps = {
   eventTitle: string
   fallbackUrl?: string | null
   hasListenerSession?: boolean
-  hlsEnabled?: boolean | null
-  hlsEgressStatus?: 'error' | 'idle' | 'live' | 'starting' | null
-  hlsUrl?: string | null
   listenerPasswordEnabled?: boolean | null
   listenerTokenMode?: 'public' | 'password' | 'private' | null
   webrtcEnabled?: boolean | null
@@ -34,13 +31,7 @@ type ListenerTokenResponse = {
 }
 
 type ConnectionState = 'idle' | 'connecting' | 'connected' | 'unavailable' | 'error'
-type ActiveTransport = 'hls' | 'webrtc' | null
-
-type RestartHlsResponse = {
-  hlsEgressStatus?: 'error' | 'idle' | 'live' | 'starting' | null
-  hlsUrl?: string | null
-  ok?: boolean
-}
+type ActiveTransport = 'compatibility' | 'webrtc' | null
 
 function passwordRequired(
   listenerPasswordEnabled?: boolean | null,
@@ -49,10 +40,8 @@ function passwordRequired(
   return listenerPasswordEnabled === true || listenerTokenMode === 'password'
 }
 
-function resolveCompatibilityUrl(hlsUrl?: string | null, fallbackUrl?: string | null): string | null {
-  const url = hlsUrl?.trim() || fallbackUrl?.trim() || null
-
-  return url ? toLiveHlsManifestUrl(url) : null
+function resolveCompatibilityUrl(fallbackUrl?: string | null): string | null {
+  return fallbackUrl?.trim() || null
 }
 
 export function ListenerConnectPanel({
@@ -62,9 +51,6 @@ export function ListenerConnectPanel({
   eventTitle,
   fallbackUrl,
   hasListenerSession: initialHasListenerSession = false,
-  hlsEnabled,
-  hlsEgressStatus,
-  hlsUrl,
   listenerPasswordEnabled,
   listenerTokenMode,
   webrtcEnabled,
@@ -82,13 +68,10 @@ export function ListenerConnectPanel({
   const [passwordLoading, setPasswordLoading] = useState(false)
   const needsPassword = passwordRequired(listenerPasswordEnabled, listenerTokenMode)
   const [hasAccess, setHasAccess] = useState(!needsPassword || initialHasListenerSession)
-  const [compatibilityUrl, setCompatibilityUrl] = useState(() => resolveCompatibilityUrl(hlsUrl, fallbackUrl))
+  const compatibilityUrl = resolveCompatibilityUrl(fallbackUrl)
   const [activeTransport, setActiveTransport] = useState<ActiveTransport>(null)
-  const [hlsSessionKey, setHlsSessionKey] = useState(0)
-  const [hlsManifestReady, setHlsManifestReady] = useState(hlsEgressStatus === 'live')
   const [needsAudioUnlock, setNeedsAudioUnlock] = useState(false)
   const [hasAudioElement, setHasAudioElement] = useState(false)
-  const [hlsRestarting, setHlsRestarting] = useState(false)
   const [isPlaying, setIsPlaying] = useState(false)
   const [isBuffering, setIsBuffering] = useState(false)
   const [isMuted, setIsMuted] = useState(false)
@@ -106,7 +89,7 @@ export function ListenerConnectPanel({
     setIsMuted(audio.muted)
   }, [])
 
-  const handleHlsError = useCallback((errorMessage: string) => {
+  const handleCompatibilityError = useCallback((errorMessage: string) => {
     setMessage(errorMessage)
   }, [])
 
@@ -254,7 +237,7 @@ export function ListenerConnectPanel({
   }, [channelSlug, eventSlug, clearWebRtcAudio])
 
   useEffect(() => {
-    if (activeTransport === 'hls' || !pendingTrackRef.current) {
+    if (activeTransport === 'compatibility' || !pendingTrackRef.current) {
       return
     }
 
@@ -589,77 +572,30 @@ export function ListenerConnectPanel({
       return
     }
 
-    if (activeTransport === 'hls' || hlsRestarting) {
+    if (activeTransport === 'compatibility') {
       return
     }
 
-    void beginCompatibilityMode()
+    beginCompatibilityMode()
   }
 
-  async function beginCompatibilityMode() {
+  function beginCompatibilityMode() {
     if (!compatibilityUrl) {
       return
     }
 
     unlockBrowserAudioPlayback()
     skipDisconnectResetRef.current = true
-    setHlsRestarting(true)
-    setState('connecting')
-    setMessage('Starting a fresh LL-HLS stream...')
 
     const room = roomRef.current
     roomRef.current = null
     clearWebRtcAudio()
     room?.disconnect()
 
-    try {
-      const response = await fetch('/api/livekit/restart-hls-egress', {
-        body: JSON.stringify({ channelSlug, eventSlug }),
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        method: 'POST',
-      })
-
-      if (response.ok) {
-        const payload = (await response.json()) as RestartHlsResponse
-        const nextUrl = payload.hlsUrl?.trim() || compatibilityUrl
-
-        setCompatibilityUrl(nextUrl)
-        setHlsManifestReady(false)
-        setHlsSessionKey((current) => current + 1)
-        setActiveTransport('hls')
-        setNeedsAudioUnlock(false)
-        setState('connected')
-        setMessage(
-          payload.hlsEgressStatus === 'live'
-            ? 'Listening via LL-HLS. Each switch starts a fresh stream (~2–4s behind live).'
-            : 'LL-HLS is starting. Playback will begin when the first audio segment is ready.',
-        )
-        return
-      }
-
-      if (response.status === 403) {
-        setState('unavailable')
-        setMessage('Verify listener access before using compatibility mode.')
-        return
-      }
-
-      setHlsSessionKey((current) => current + 1)
-      setActiveTransport('hls')
-      setNeedsAudioUnlock(false)
-      setState('connected')
-      setMessage('Could not restart LL-HLS on the server. Trying the existing stream...')
-    } catch (error) {
-      console.error('Failed to restart LL-HLS egress', error)
-      setHlsSessionKey((current) => current + 1)
-      setActiveTransport('hls')
-      setNeedsAudioUnlock(false)
-      setState('connected')
-      setMessage('Could not reach the server to restart LL-HLS. Trying the existing stream...')
-    } finally {
-      setHlsRestarting(false)
-    }
+    setActiveTransport('compatibility')
+    setNeedsAudioUnlock(false)
+    setState('connected')
+    setMessage('Listening via the external compatibility stream.')
   }
 
   async function listenNow() {
@@ -707,7 +643,7 @@ export function ListenerConnectPanel({
       <button
         type="button"
         className="us-button-primary w-full px-6 py-4 text-lg font-semibold"
-        disabled={state === 'connecting' || hlsRestarting || (state === 'connected' && activeTransport === 'webrtc')}
+        disabled={state === 'connecting' || (state === 'connected' && activeTransport === 'webrtc')}
         onClick={() => {
           void listenNow()
         }}
@@ -715,7 +651,7 @@ export function ListenerConnectPanel({
         {listenNowLabel}
       </button>
 
-      {message && activeTransport !== 'hls' ? (
+      {message && activeTransport !== 'compatibility' ? (
         <p className="mt-4 text-sm leading-6" style={{ color: state === 'error' ? 'var(--us-danger)' : 'var(--us-muted)' }}>
           {message}
         </p>
@@ -762,13 +698,11 @@ export function ListenerConnectPanel({
         />
       ) : null}
 
-      {activeTransport === 'hls' && compatibilityUrl ? (
-        <HlsAudioPlayer
-          hlsUrl={compatibilityUrl}
-          key={hlsSessionKey}
-          manifestReady={hlsManifestReady}
-          onError={handleHlsError}
-          sessionKey={hlsSessionKey}
+      {activeTransport === 'compatibility' && compatibilityUrl ? (
+        <CompatibilityAudioPlayer
+          label="Compatibility"
+          onError={handleCompatibilityError}
+          streamUrl={compatibilityUrl}
         />
       ) : null}
 
@@ -782,8 +716,8 @@ export function ListenerConnectPanel({
               {activeTransport === 'webrtc' ? 'Live: low-latency' : 'Primary: low-latency'}
             </span>
             {compatibilityUrl ? (
-              <span className={`us-chip ${activeTransport === 'hls' ? 'us-chip-blue' : 'us-chip-muted'}`}>
-                {activeTransport === 'hls' ? 'Live: compatibility mode' : 'Fallback: compatibility mode'}
+              <span className={`us-chip ${activeTransport === 'compatibility' ? 'us-chip-blue' : 'us-chip-muted'}`}>
+                {activeTransport === 'compatibility' ? 'Live: compatibility mode' : 'Fallback: compatibility mode'}
               </span>
             ) : (
               <span className="us-chip us-chip-muted">No compatibility fallback</span>
@@ -799,15 +733,13 @@ export function ListenerConnectPanel({
           {compatibilityUrl ? (
             <button
               type="button"
-              className={`${activeTransport === 'hls' ? 'us-button-primary' : 'us-button-secondary'} w-full px-6 py-3 text-sm font-medium`}
-              disabled={activeTransport === 'hls' || hlsRestarting}
+              className={`${activeTransport === 'compatibility' ? 'us-button-primary' : 'us-button-secondary'} w-full px-6 py-3 text-sm font-medium`}
+              disabled={activeTransport === 'compatibility'}
               onClick={connectCompatibilityMode}
             >
-              {hlsRestarting
-                ? 'Preparing compatibility stream…'
-                : activeTransport === 'hls'
-                  ? 'Listening via compatibility mode'
-                  : 'Try compatibility mode (slower, more reliable)'}
+              {activeTransport === 'compatibility'
+                ? 'Listening via compatibility mode'
+                : 'Try compatibility mode (slower, more reliable)'}
             </button>
           ) : null}
 
@@ -815,26 +747,13 @@ export function ListenerConnectPanel({
             <button
               type="button"
               className="us-button-secondary w-full px-6 py-3 text-sm font-medium"
-              disabled={hlsRestarting}
               onClick={connectWebRtc}
             >
               Reconnect
             </button>
           ) : null}
 
-          {hlsEnabled && !compatibilityUrl && hlsEgressStatus === 'error' ? (
-            <p className="rounded-2xl border px-4 py-3 text-sm leading-6" style={{ borderColor: 'var(--us-border)', color: 'var(--us-danger)' }}>
-              Compatibility streaming is unavailable right now. Contact the event organizer.
-            </p>
-          ) : null}
-
-          {hlsEnabled && !compatibilityUrl && hlsEgressStatus !== 'error' ? (
-            <p className="rounded-2xl border px-4 py-3 text-sm leading-6" style={{ borderColor: 'var(--us-border)', color: 'var(--us-muted)' }}>
-              Compatibility mode appears after a speaker connects. It is typically a few seconds behind live.
-            </p>
-          ) : null}
-
-          {activeTransport !== 'hls' && fallbackUrl && !hlsUrl ? (
+          {activeTransport !== 'compatibility' && fallbackUrl ? (
             <a
               href={fallbackUrl}
               className="us-button-secondary inline-flex w-full justify-center px-6 py-3 text-sm font-medium"

@@ -7,7 +7,7 @@ import { getBrowserLiveKitURL } from '@/lib/livekit'
 import { getListenerUrl, getRequestBaseUrlFromRequest } from '@/lib/links'
 import { effectiveChannelSegment, effectiveEventSegment } from '@/lib/private-links'
 import { resolveChannelStreamInfo } from '@/lib/streaming/resolve-channel-stream'
-import type { TransportKind, TransportStatus } from '@/lib/streaming/types'
+import type { TransportStatus } from '@/lib/streaming/types'
 import type { Channel, Event, SiteSetting } from '@/payload-types'
 
 export type PublicChannelContext = {
@@ -30,15 +30,12 @@ export type PublicChannelResponse = {
   channel: {
     description?: string | null
     enabled?: boolean | null
-    hlsEnabled?: boolean | null
-    hlsUrl?: string | null
     icecastFallbackUrl?: string | null
     languageCode?: string | null
     languageLabel?: string | null
     listenerPageEnabled?: boolean | null
     listenerTokenMode?: 'public' | 'password' | 'private' | null
     name: string
-    recommendedTransport?: TransportKind | null
     slug: string
     speakerPageEnabled?: boolean | null
     speakerPasswordEnabled?: boolean | null
@@ -190,22 +187,19 @@ export function toPublicChannelResponse(
   const { channel, event, roomName, settings } = context
   const publicLanguage = resolvePublicLanguageFields(channel)
   const requestBaseUrl = request ? getRequestBaseUrlFromRequest(request) : null
-  const streamInfo = resolveChannelStreamInfo({ channel, event, requestBaseUrl, settings })
+  const streamInfo = resolveChannelStreamInfo({ channel })
 
   return {
     access: getListenerAccessInfo(context),
     channel: {
       description: channel.description,
       enabled: channel.enabled,
-      hlsEnabled: channel.hlsEnabled,
-      hlsUrl: streamInfo.hlsUrl,
       icecastFallbackUrl: streamInfo.fallbackUrl,
       languageCode: publicLanguage.languageCode,
       languageLabel: publicLanguage.languageLabel,
       listenerPageEnabled: channel.listenerPageEnabled,
       listenerTokenMode: channel.listenerTokenMode,
       name: channel.name,
-      recommendedTransport: streamInfo.recommendedTransport,
       slug: effectiveChannelSegment(event, channel),
       speakerPageEnabled: channel.speakerPageEnabled,
       speakerPasswordEnabled: channel.speakerPasswordEnabled,

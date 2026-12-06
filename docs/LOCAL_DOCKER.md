@@ -50,7 +50,7 @@ npm run lan:urls
 
 Open the printed **App** URL on your phone (example: `http://192.168.1.50:3000/listen/...`).
 
-The app rewrites LiveKit/HLS URLs to match the host your phone uses, even if `.env` still says `localhost`.
+The app rewrites LiveKit URLs to match the host your phone uses, even if `.env` still says `localhost`.
 
 Optional — write LAN URLs into `.env` and restart:
 

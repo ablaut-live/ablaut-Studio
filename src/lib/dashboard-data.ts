@@ -10,7 +10,6 @@ export type DashboardChannel = Pick<
   Channel,
   | 'description'
   | 'enabled'
-  | 'hlsEnabled'
   | 'id'
   | 'icecastFallbackUrl'
   | 'languageCode'
@@ -103,7 +102,6 @@ function normalizeChannel(channel: Channel): DashboardChannel {
   return {
     description: channel.description,
     enabled: channel.enabled,
-    hlsEnabled: channel.hlsEnabled,
     id: channel.id,
     icecastFallbackUrl: channel.icecastFallbackUrl,
     languageCode: channel.languageCode,

@@ -1,13 +1,6 @@
 'use client'
 
-import {
-  LocalAudioTrack,
-  ParticipantEvent,
-  Room,
-  RoomEvent,
-  Track,
-  type LocalTrackPublication,
-} from 'livekit-client'
+import { LocalAudioTrack, Room, RoomEvent, Track } from 'livekit-client'
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react'
 
 import { AudioEffectToggle } from '@/components/AudioEffectToggle'
@@ -79,33 +72,6 @@ const videoPublishOptions = {
     maxBitrate: 2_500_000,
     maxFramerate: 25,
   },
-}
-
-async function resolvePublishedMicrophoneTrackSid(room: Room): Promise<string | undefined> {
-  const existing = room.localParticipant.getTrackPublication(Track.Source.Microphone)?.trackSid
-
-  if (existing) {
-    return existing
-  }
-
-  return new Promise((resolve) => {
-    const timeout = window.setTimeout(() => {
-      room.localParticipant.off(ParticipantEvent.LocalTrackPublished, onPublished)
-      resolve(room.localParticipant.getTrackPublication(Track.Source.Microphone)?.trackSid)
-    }, 5000)
-
-    const onPublished = (publication: LocalTrackPublication) => {
-      if (publication.source !== Track.Source.Microphone || !publication.trackSid) {
-        return
-      }
-
-      window.clearTimeout(timeout)
-      room.localParticipant.off(ParticipantEvent.LocalTrackPublished, onPublished)
-      resolve(publication.trackSid)
-    }
-
-    room.localParticipant.on(ParticipantEvent.LocalTrackPublished, onPublished)
-  })
 }
 
 export function SpeakerAccessPanel({
@@ -476,8 +442,8 @@ export function SpeakerAccessPanel({
       if (dynamicsActive) {
         // Open the device ourselves so the signal can be routed through the
         // gate and compressor before it reaches the encoder. Publishing the
-        // processed track with source Microphone keeps the HLS egress lookup
-        // and the rest of the app working as before.
+        // processed track with source Microphone keeps the rest of the app
+        // working as before.
         const captureStream = await navigator.mediaDevices.getUserMedia({
           audio: audioConstraints(selectedDeviceID),
         })
@@ -516,20 +482,6 @@ export function SpeakerAccessPanel({
       setPublishMessage('Publishing microphone audio with the selected audio quality controls.')
 
       void holdWakeLock()
-
-      const audioTrackId = await resolvePublishedMicrophoneTrackSid(room)
-
-      void fetch('/api/livekit/start-hls-egress', {
-        body: JSON.stringify({
-          audioTrackId,
-          channelSlug,
-          eventSlug,
-        }),
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        method: 'POST',
-      })
 
       if (videoEnabled && selectedCameraID) {
         try {

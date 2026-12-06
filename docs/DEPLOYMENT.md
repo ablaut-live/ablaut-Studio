@@ -36,21 +36,8 @@ These named volumes must not be deleted during updates:
 
 - `ablaut_db`: PostgreSQL data
 - `ablaut_uploads`: Payload media uploads
-- `ablaut_hls_segments`: LL-HLS segment files written by LiveKit egress and served by the app
 
 Redeploying the stack should not reset users, passwords, events, channels, assignments, uploaded logos, or settings.
-
-## LL-HLS Egress Container
-
-When `FEATURE_HLS_EGRESS=true`, the stack includes `livekit-egress` plus Redis. The egress service:
-
-- Writes HLS segments into the shared `ablaut_hls_segments` volume.
-- Requires elevated Linux capabilities (`SYS_ADMIN`) for the upstream LiveKit egress image when using local file output.
-- Uses `insecure: true` for the internal Docker WebSocket connection to LiveKit (`ws://livekit:7880`). This is acceptable inside the Compose network; browsers and mobile clients still reach HLS over your public app URL.
-
-Do not expose the egress container directly to the public internet. Proxy HLS through the app (`HLS_PUBLIC_BASE_URL` / `/hls/...`) instead.
-
-If you disable egress (`FEATURE_HLS_EGRESS=false`), mobile and browser clients fall back to WebRTC and any configured Icecast URL.
 
 ## Mobile Android app footer
 
