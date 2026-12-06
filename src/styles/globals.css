@@ -1076,6 +1076,92 @@ button.us-side-org:hover {
   color: #1f2937;
 }
 
+/* Range sliders — used by the speaker dynamics controls. Built from the
+   tokens so no component hand-styles an input. */
+.us-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 1.25rem;
+  background: transparent;
+  cursor: pointer;
+}
+
+.us-range:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.us-range::-webkit-slider-runnable-track {
+  height: 0.25rem;
+  border-radius: var(--us-r-chip);
+  background: var(--us-border-strong);
+}
+
+.us-range::-moz-range-track {
+  height: 0.25rem;
+  border-radius: var(--us-r-chip);
+  background: var(--us-border-strong);
+}
+
+.us-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  margin-top: -0.3125rem;
+  height: 0.875rem;
+  width: 0.875rem;
+  border: 1px solid var(--us-green-dark);
+  border-radius: 50%;
+  background: var(--us-green);
+}
+
+.us-range::-moz-range-thumb {
+  height: 0.875rem;
+  width: 0.875rem;
+  border: 1px solid var(--us-green-dark);
+  border-radius: 50%;
+  background: var(--us-green);
+}
+
+.us-range:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid var(--us-blue);
+  outline-offset: 2px;
+}
+
+.us-range:focus-visible::-moz-range-thumb {
+  outline: 2px solid var(--us-blue);
+  outline-offset: 2px;
+}
+
+/* Horizontal level and gain-reduction meters. */
+.us-meter {
+  position: relative;
+  height: 0.5rem;
+  width: 100%;
+  overflow: hidden;
+  border-radius: var(--us-r-chip);
+  background: var(--us-border);
+}
+
+.us-meter__fill {
+  height: 100%;
+  border-radius: var(--us-r-chip);
+  background: var(--us-green);
+  transition: width 80ms linear;
+}
+
+.us-meter__fill--warning {
+  background: var(--us-warning);
+}
+
+.us-meter__fill--danger {
+  background: var(--us-danger);
+}
+
+.us-meter__fill--blue {
+  background: var(--us-blue);
+}
+
 @media print {
   .us-shell {
     padding: 0 !important;

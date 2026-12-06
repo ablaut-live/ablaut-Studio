@@ -110,6 +110,55 @@ Audio is published first, on its own. If the camera fails, the page reports it a
 
 While publishing, the page holds a screen wake lock. A backgrounded tab is fine, because Chrome does not throttle an active WebRTC session behind another window, but sleep and screen lock do cut capture.
 
+## Microphone Dynamics
+
+A console channel strip compresses and gates in hardware. A laptop or USB microphone has nothing in front of it, so every listener gets whatever distance the speaker happened to stand at. The speaker page can supply that missing channel strip in the browser.
+
+This is deliberately not the browser's auto gain control. AGC is opaque, pumps between sentences and changes behaviour between browser versions. These are explicit parameters the operator sets and watches on a meter. Enabling the compressor turns AGC off, because two automatic gain stages fight each other.
+
+Both are **off by default**. A channel fed from a mixing desk should leave them off.
+
+The chain, inserted between capture and publish:
+
+```text
+source → highpass 80 Hz → gate (AudioWorklet) → compressor → makeup gain → analyser → published track
+```
+
+The processed track is published with `source: Track.Source.Microphone`, so HLS egress and everything else resolve it exactly as before. If the chain fails to build, the page falls back to the raw microphone and says so rather than publishing silence.
+
+Parameters are applied to the live graph, so the operator can set a threshold while the speaker is actually talking. Unlike the capture-level toggles, none of this needs a republish.
+
+### The gate
+
+The Web Audio API has a compressor but no gate, so `public/worklets/ablaut-gate.js` provides one on the audio thread. Four details matter more than the slider ranges:
+
+- **Hysteresis.** The gate opens at the threshold but does not close until the signal falls a few dB below it. Without this it chatters on every word boundary, which is more distracting than the room noise it was meant to remove.
+- **Hold.** After the signal drops, the gate stays open for the hold time. This, not a fast attack, is what stops a gate chopping the quiet tail of a word. Raise hold before lowering the threshold.
+- **Depth, not silence.** A closed gate attenuates by `range` dB rather than muting. Room tone dipping 25 dB sounds natural; room tone vanishing entirely sounds like a dropped connection, and a translator listening for trouble cannot tell the two apart.
+- **Attack is fixed at 1 ms.** Fast enough that no word loses its first sound, slow enough that the gain change does not click. A truly instantaneous attack clicks.
+
+The level detector decays on its own short time constant (30 ms), deliberately not the gate's release. Tying the two together makes the detector crawl down from speech level for as long as the release is set, so the gate cannot notice silence until long afterwards — with a 250 ms release that was over a second.
+
+### Chrome's hidden makeup gain
+
+`DynamicsCompressorNode` applies an internal makeup gain the specification does not describe. Measured on this graph at threshold -24 dB, ratio 3:1, knee 12 dB:
+
+| Input | Output | Gain | Reduction |
+| --- | --- | --- | --- |
+| -60 dB | -52.8 dB | +7.2 dB | -0.45 dB |
+| -30 dB | -22.8 dB | +7.2 dB | -0.45 dB |
+| -18 dB | -11.7 dB | +6.3 dB | -1.33 dB |
+| -6 dB | -6.4 dB | -0.4 dB | -7.59 dB |
+| 0 dB | -4.2 dB | -4.2 dB | -11.49 dB |
+
+So the node adds a flat +7.2 dB below the threshold and scales back above it, such that a 0 dBFS input still lands under 0 dBFS out. It is self-protecting against clipping.
+
+Two consequences. The presets add **no makeup gain of their own** — stacking more on top is what clips the Opus encoder. And the drawn curve shows the *shape* (where compression starts, how soft the knee is, how hard the ratio bites) rather than absolute output levels, with the meters carrying the absolute truth.
+
+### Presets
+
+Someone setting up a microphone five minutes before a service wants a working starting point, not six sliders, so presets come first in the UI: **Gentle** (quiet room, speaker stays near the mic), **Noisy room** (air conditioning, traffic, chatter between sentences) and **Strong** (speaker moves around, or swings between whisper and shout).
+
 ## Device Presets
 
 The speaker page remembers which microphone and camera each channel used, so a morning means opening the page and pressing one button rather than hunting a twenty-entry device list.
