@@ -158,9 +158,14 @@ export function SpeakerListenerMonitor({
     }
 
     try {
+      // adaptiveStream pauses a video track whose attached element is not
+      // visible, and the preview below is display:none until a track arrives.
+      // That deadlocks: hidden because there is no video, no video because it
+      // is hidden. The listener page already runs with it off for the same
+      // reason, and one operator preview is not worth the bandwidth saving.
       const room = new Room({
-        adaptiveStream: true,
-        dynacast: true,
+        adaptiveStream: false,
+        dynacast: false,
       })
       roomRef.current = room
 
