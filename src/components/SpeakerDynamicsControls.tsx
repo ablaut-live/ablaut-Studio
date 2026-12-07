@@ -20,6 +20,7 @@ type SpeakerDynamicsControlsProps = {
 
 type SliderProps = {
   format: (value: number) => string
+  hint?: string
   label: string
   max: number
   min: number
@@ -28,14 +29,19 @@ type SliderProps = {
   value: number
 }
 
-function Slider({ format, label, max, min, onChange, step, value }: SliderProps) {
+function Slider({ format, hint, label, max, min, onChange, step, value }: SliderProps) {
   const id = useId()
 
   return (
     <div>
       <div className="flex items-baseline justify-between gap-2">
-        <label className="text-xs font-medium" htmlFor={id} style={{ color: 'var(--us-text)' }}>
+        <label
+          className="inline-flex items-center gap-1.5 text-xs font-medium"
+          htmlFor={id}
+          style={{ color: 'var(--us-text)' }}
+        >
           {label}
+          {hint ? <Hint text={hint} /> : null}
         </label>
         <span className="text-xs tabular-nums" style={{ color: 'var(--us-muted)' }}>
           {format(value)}
@@ -139,11 +145,7 @@ export function SpeakerDynamicsControls({ meter, onChange, settings }: SpeakerDy
       <div>
         <p className="inline-flex items-center gap-1.5 text-sm font-semibold" style={{ color: 'var(--us-text)' }}>
           Microphone dynamics
-          <Hint text="For a plain microphone with no mixing desk in front of it. Safe to adjust while publishing." />
-        </p>
-        <p className="mt-1 text-xs leading-5" style={{ color: 'var(--us-muted)' }}>
-          Evens out a speaker who moves around, and quietens the room between sentences. Leave off when the audio
-          already comes from a mixing desk.
+          <Hint text="Evens out a speaker who moves around and quietens the room between sentences. For a plain microphone with no mixing desk in front of it. Leave off when the audio already comes from a desk. Safe to adjust while publishing." />
         </p>
       </div>
 
@@ -249,7 +251,7 @@ export function SpeakerDynamicsControls({ meter, onChange, settings }: SpeakerDy
               />
             </div>
             <p className="mt-1 text-xs leading-5" style={{ color: 'var(--us-muted)' }}>
-              A few decibels on the loudest words is right. Constant heavy reduction means the threshold is too low.
+              A few decibels on the loudest words is right.
             </p>
           </div>
         </div>
@@ -276,6 +278,7 @@ export function SpeakerDynamicsControls({ meter, onChange, settings }: SpeakerDy
           />
           <Slider
             format={(value) => `${(value * 1000).toFixed(0)} ms`}
+            hint="How long the gate stays open after the speaker stops. This, not the attack, is what stops a gate chopping the quiet end of a word — raise it before lowering the threshold. Attack is fixed at 1 ms: fast enough to keep the first sound of a word, slow enough not to click."
             label="Hold"
             max={0.5}
             min={0}
@@ -294,6 +297,7 @@ export function SpeakerDynamicsControls({ meter, onChange, settings }: SpeakerDy
           />
           <Slider
             format={(value) => `${value.toFixed(0)} dB`}
+            hint="How far the room is dipped when the gate closes. It dips rather than mutes, so a quiet moment does not read as a dropped connection to a translator."
             label="Depth"
             max={60}
             min={0}
@@ -301,12 +305,6 @@ export function SpeakerDynamicsControls({ meter, onChange, settings }: SpeakerDy
             step={1}
             value={settings.gateRange}
           />
-          <p className="text-xs leading-5" style={{ color: 'var(--us-muted)' }}>
-            Attack is fixed at 1 ms, fast enough that no word loses its first sound and slow enough not to click.
-            Hold is what stops the gate chopping the quiet end of a word, so raise that before lowering the
-            threshold. Depth dips the room rather than muting it, which keeps translators from mistaking a quiet
-            moment for a dropped connection.
-          </p>
           <div>
             <div className="flex items-baseline justify-between gap-2">
               <span className="text-xs font-medium" style={{ color: 'var(--us-text)' }}>
@@ -323,8 +321,7 @@ export function SpeakerDynamicsControls({ meter, onChange, settings }: SpeakerDy
               />
             </div>
             <p className="mt-1 text-xs leading-5" style={{ color: 'var(--us-muted)' }}>
-              Set the threshold between the room on its own and the speaker talking: watch this while nobody speaks,
-              then while they do.
+              Set the threshold between the room alone and the speaker talking.
             </p>
           </div>
         </div>
@@ -350,8 +347,7 @@ export function SpeakerDynamicsControls({ meter, onChange, settings }: SpeakerDy
             />
           </div>
           <p className="mt-1 text-xs leading-5" style={{ color: 'var(--us-muted)' }}>
-            Aim for peaks around -6 dB. The browser adds some output gain of its own, so turn extra output gain up
-            only if this meter still sits low.
+            Aim for peaks around -6 dB.
           </p>
         </div>
       ) : null}

@@ -30,12 +30,15 @@ export function SpeakerListenerMonitor({
 }: SpeakerListenerMonitorProps) {
   const audioRef = useRef<HTMLAudioElement>(null)
   const attachedTrackRef = useRef<RemoteTrack | null>(null)
+  const videoRef = useRef<HTMLVideoElement>(null)
+  const attachedVideoRef = useRef<RemoteTrack | null>(null)
   const roomRef = useRef<Room | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [state, setState] = useState<MonitorState>('idle')
   const [isPlaying, setIsPlaying] = useState(false)
   const [isBuffering, setIsBuffering] = useState(false)
   const [isMuted, setIsMuted] = useState(false)
+  const [hasVideo, setHasVideo] = useState(false)
   const showPlayer = state === 'connecting' || state === 'connected'
 
   const syncPlaybackState = useCallback(() => {
@@ -73,6 +76,37 @@ export function SpeakerListenerMonitor({
 
     setIsPlaying(false)
     setIsBuffering(false)
+  }
+
+  /** Stage video on a video-flagged channel, so the operator sees what the
+   * translator sees. Muted: the sound comes from the audio track. */
+  function attachVideoTrack(track: RemoteTrack, participant: RemoteParticipant) {
+    if (track.kind !== Track.Kind.Video || !participant.identity.startsWith('speaker_')) {
+      return
+    }
+
+    const video = videoRef.current
+
+    if (!video || attachedVideoRef.current?.sid === track.sid) {
+      return
+    }
+
+    attachedVideoRef.current?.detach()
+    attachedVideoRef.current = track
+    track.attach(video)
+    setHasVideo(true)
+    void video.play().catch(() => {})
+  }
+
+  function detachVideoTrack() {
+    attachedVideoRef.current?.detach()
+    attachedVideoRef.current = null
+
+    if (videoRef.current) {
+      videoRef.current.srcObject = null
+    }
+
+    setHasVideo(false)
   }
 
   function attachAudioTrack(track: RemoteTrack, participant: RemoteParticipant) {
@@ -135,9 +169,11 @@ export function SpeakerListenerMonitor({
           RoomEvent.TrackSubscribed,
           (track: RemoteTrack, _publication: RemoteTrackPublication, participant: RemoteParticipant) => {
             attachAudioTrack(track, participant)
+            attachVideoTrack(track, participant)
           },
         )
         .on(RoomEvent.Disconnected, () => {
+          detachVideoTrack()
           detachAudioTrack()
           setState('idle')
           setMessage('Stopped monitoring the listener feed.')
@@ -151,7 +187,7 @@ export function SpeakerListenerMonitor({
         for (const publication of participant.trackPublications.values()) {
           if (publication.track) {
             attachAudioTrack(publication.track, participant)
-            break
+            attachVideoTrack(publication.track, participant)
           }
         }
       }
@@ -215,6 +251,13 @@ export function SpeakerListenerMonitor({
       ) : null}
 
       <audio ref={audioRef} className="hidden" playsInline preload="auto" />
+
+      <video
+        className={hasVideo ? 'mb-3 w-full rounded-2xl bg-black' : 'hidden'}
+        muted
+        playsInline
+        ref={videoRef}
+      />
 
       {showPlayer ? (
         <LiveAudioPlayerShell

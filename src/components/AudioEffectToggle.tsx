@@ -1,3 +1,5 @@
+import { Hint } from '@/components/FormFields'
+
 type AudioEffectTone = 'blue' | 'green'
 
 type AudioEffectToggleProps = {
@@ -29,12 +31,10 @@ export function AudioEffectToggle({
       style={{ color: 'var(--us-text)' }}
     >
       <span className="us-audio-toggle-copy">
-        <span className="block text-sm font-medium">{label}</span>
-        {hint ? (
-          <span className="mt-0.5 block text-xs leading-5" style={{ color: 'var(--us-muted)' }}>
-            {hint}
-          </span>
-        ) : null}
+        <span className="inline-flex items-center gap-1.5 text-sm font-medium">
+          {label}
+          {hint ? <Hint text={hint} /> : null}
+        </span>
       </span>
       <span className={`us-neu-toggle us-neu-toggle--${tone}`}>
         <input
