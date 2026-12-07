@@ -44,7 +44,6 @@ next-env.d.ts
 # runtime / generated local data
 /media
 /data
-/hls-segments/
 
 # Playwright
 node_modules/

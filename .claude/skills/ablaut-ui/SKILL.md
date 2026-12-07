@@ -135,7 +135,7 @@ Use: **Listener QR**, **Speaker / translator QR**, **One QR for all languages**,
 **Channel enabled**, **Listener page**, **Speaker page**.
 
 Avoid in UI: "Route cluster", "listener route", "publish URL", bare "slug", and exposing
-HLS / WebRTC / LL-HLS jargon as primary labels. Two personas both matter: the **org
+WebRTC jargon as primary labels. Two personas both matter: the **org
 manager** (pre-event setup) and the **event-day operator** (fast share actions, no
 icon-only hunting).
 
@@ -160,7 +160,7 @@ icon-only hunting).
 2. Zero raw hex / ad-hoc rgba in the diff; colors are `--us-*`.
 3. Buttons are `us-button-primary` / `us-button-secondary` + sizing utilities.
 4. Status is `us-chip-*` or an `active-status.ts` helper.
-5. Copy uses the CONTEXT.md terms; no HLS/WebRTC jargon as a primary label.
+5. Copy uses the CONTEXT.md terms; no WebRTC jargon as a primary label.
 6. No new overlay primitive — reused `CollapsiblePanel` / `Drawer`.
 7. Every interactive control has a visible label or `aria-label`.
 8. `npm run lint` is clean. New `style={{…}}` blocks only set `--us-*` values.
