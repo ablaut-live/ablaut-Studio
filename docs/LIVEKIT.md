@@ -124,7 +124,7 @@ The chain, inserted between capture and publish:
 source → highpass 80 Hz → gate (AudioWorklet) → compressor → makeup gain → analyser → published track
 ```
 
-The processed track is published with `source: Track.Source.Microphone`, so HLS egress and everything else resolve it exactly as before. If the chain fails to build, the page falls back to the raw microphone and says so rather than publishing silence.
+The processed track is published with `source: Track.Source.Microphone`, so the rest of the app resolves it exactly as before. If the chain fails to build, the page falls back to the raw microphone and says so rather than publishing silence.
 
 Parameters are applied to the live graph, so the operator can set a threshold while the speaker is actually talking. Unlike the capture-level toggles, none of this needs a republish.
 

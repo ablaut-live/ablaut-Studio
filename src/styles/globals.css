@@ -212,7 +212,7 @@ a:focus-visible {
   border: 1px solid rgba(199, 72, 72, 0.24);
 }
 
-.us-hls-player__shell {
+.us-live-player__shell {
   display: flex;
   align-items: center;
   gap: 0.85rem;
@@ -223,7 +223,7 @@ a:focus-visible {
   padding: 0.85rem 1rem;
 }
 
-.us-hls-player__control {
+.us-live-player__control {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -236,13 +236,13 @@ a:focus-visible {
   flex: 0 0 auto;
 }
 
-.us-hls-player__control:disabled {
+.us-live-player__control:disabled {
   opacity: 0.55;
   cursor: not-allowed;
   transform: none;
 }
 
-.us-hls-player__control--secondary {
+.us-live-player__control--secondary {
   margin-left: auto;
   background: var(--us-card);
   color: var(--us-text);
@@ -250,7 +250,7 @@ a:focus-visible {
   box-shadow: none;
 }
 
-.us-hls-player__meta {
+.us-live-player__meta {
   display: flex;
   min-width: 0;
   flex: 1 1 auto;
@@ -258,7 +258,7 @@ a:focus-visible {
   gap: 0.2rem;
 }
 
-.us-hls-player__live {
+.us-live-player__live {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
@@ -267,19 +267,19 @@ a:focus-visible {
   color: var(--us-green-dark);
 }
 
-.us-hls-player__live-dot {
+.us-live-player__live-dot {
   width: 0.55rem;
   height: 0.55rem;
   border-radius: 999px;
   background: color-mix(in srgb, var(--us-muted) 55%, white 45%);
 }
 
-.us-hls-player__live--active .us-hls-player__live-dot {
+.us-live-player__live--active .us-live-player__live-dot {
   background: var(--us-green);
-  animation: us-hls-live-pulse 1.4s ease-in-out infinite;
+  animation: us-live-pulse 1.4s ease-in-out infinite;
 }
 
-.us-hls-player__mode {
+.us-live-player__mode {
   font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.08em;
@@ -287,16 +287,16 @@ a:focus-visible {
   color: var(--us-muted);
 }
 
-.us-hls-player__spinner {
+.us-live-player__spinner {
   width: 1.1rem;
   height: 1.1rem;
   border: 2px solid rgba(255, 255, 255, 0.35);
   border-top-color: white;
   border-radius: 999px;
-  animation: us-hls-spin 0.8s linear infinite;
+  animation: us-live-spin 0.8s linear infinite;
 }
 
-@keyframes us-hls-live-pulse {
+@keyframes us-live-pulse {
   0%,
   100% {
     transform: scale(1);
@@ -309,7 +309,7 @@ a:focus-visible {
   }
 }
 
-@keyframes us-hls-spin {
+@keyframes us-live-spin {
   to {
     transform: rotate(360deg);
   }

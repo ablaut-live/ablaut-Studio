@@ -5,7 +5,6 @@ import { RoomServiceClient } from 'livekit-server-sdk'
 import type { Payload } from 'payload'
 
 import { getLiveKitConfigOrNull, getLiveKitHttpUrl } from '@/lib/livekit'
-import { isHlsEgressEnabled } from '@/lib/streaming/egress-config'
 
 export type ServerStats = {
   cpu: { cores: number; load1: number; load5: number; load15: number; loadPercent: number }
@@ -19,7 +18,6 @@ export type ServerStats = {
   memory: { limitBytes: number; process: number; source: 'container' | 'host'; usedBytes: number }
   network: null | { rxBytes: number; txBytes: number }
   sampledAt: number
-  streaming: { hlsEgress: boolean }
   uptime: { processSeconds: number; systemSeconds: number }
 }
 
@@ -142,7 +140,6 @@ export async function collectServerStats(payload: Payload): Promise<ServerStats>
     memory,
     network,
     sampledAt: Date.now(),
-    streaming: { hlsEgress: isHlsEgressEnabled() },
     uptime: { processSeconds: Math.round(process.uptime()), systemSeconds: Math.round(os.uptime()) },
   }
 }

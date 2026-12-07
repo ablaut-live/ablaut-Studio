@@ -57,16 +57,16 @@ export function LiveAudioPlayerShell({
   const showPause = isPlaying && !isBuffering
 
   return (
-    <div className="us-hls-player__shell mt-3">
+    <div className="us-live-player__shell mt-3">
       <button
         aria-label={showPause ? 'Pause playback' : 'Play playback'}
-        className="us-hls-player__control"
+        className="us-live-player__control"
         disabled={disabled}
         onClick={onTogglePlayback}
         type="button"
       >
         {isBuffering ? (
-          <span aria-hidden="true" className="us-hls-player__spinner" />
+          <span aria-hidden="true" className="us-live-player__spinner" />
         ) : showPause ? (
           <PauseIcon />
         ) : (
@@ -74,17 +74,17 @@ export function LiveAudioPlayerShell({
         )}
       </button>
 
-      <div className="us-hls-player__meta">
-        <span className={`us-hls-player__live ${isPlaying ? 'us-hls-player__live--active' : ''}`}>
-          <span aria-hidden="true" className="us-hls-player__live-dot" />
+      <div className="us-live-player__meta">
+        <span className={`us-live-player__live ${isPlaying ? 'us-live-player__live--active' : ''}`}>
+          <span aria-hidden="true" className="us-live-player__live-dot" />
           {label}
         </span>
-        <span className="us-hls-player__mode">{mode}</span>
+        <span className="us-live-player__mode">{mode}</span>
       </div>
 
       <button
         aria-label={isMuted ? 'Unmute playback' : 'Mute playback'}
-        className="us-hls-player__control us-hls-player__control--secondary"
+        className="us-live-player__control us-live-player__control--secondary"
         disabled={disabled}
         onClick={onToggleMute}
         type="button"

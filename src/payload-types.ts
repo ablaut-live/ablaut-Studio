@@ -356,20 +356,10 @@ export interface Channel {
   livekitRoomName?: string | null;
   webrtcEnabled?: boolean | null;
   /**
-   * Enable LL-HLS compatibility fallback for this channel.
-   */
-  hlsEnabled?: boolean | null;
-  /**
    * Show a camera picker on the speaker page and publish stage video alongside the audio. For translators who cannot see the stage.
    */
   videoEnabled?: boolean | null;
   icecastFallbackUrl?: string | null;
-  /**
-   * Auto-generated HLS manifest URL when egress is active.
-   */
-  hlsPlaybackUrl?: string | null;
-  hlsEgressStatus?: ('idle' | 'starting' | 'live' | 'error') | null;
-  hlsEgressId?: string | null;
   audioQuality?: {
     echoCancellation?: boolean | null;
     noiseSuppression?: boolean | null;
@@ -688,12 +678,8 @@ export interface ChannelsSelect<T extends boolean = true> {
   roomName?: T;
   livekitRoomName?: T;
   webrtcEnabled?: T;
-  hlsEnabled?: T;
   videoEnabled?: T;
   icecastFallbackUrl?: T;
-  hlsPlaybackUrl?: T;
-  hlsEgressStatus?: T;
-  hlsEgressId?: T;
   audioQuality?:
     | T
     | {
@@ -802,18 +788,6 @@ export interface SiteSetting {
   livekitPublicUrl?: string | null;
   defaultQrStyle?: ('ablaut-default' | 'high-contrast') | null;
   /**
-   * Public base URL for generated LL-HLS manifests, e.g. https://app.example.com/hls
-   */
-  hlsPublicBaseUrl?: string | null;
-  /**
-   * Live events always use LL-HLS. Compatibility playback stays within 1 second of live.
-   */
-  hlsMode?: 'low-latency' | null;
-  /**
-   * Segment duration in seconds. Fixed at 1 second for sub-second live delay targets.
-   */
-  hlsSegmentDuration?: number | null;
-  /**
    * Show the Android listener app download in the site footer with QR code.
    */
   mobileAppEnabled?: boolean | null;
@@ -863,9 +837,6 @@ export interface SiteSettingsSelect<T extends boolean = true> {
   defaultTokenExpiry?: T;
   livekitPublicUrl?: T;
   defaultQrStyle?: T;
-  hlsPublicBaseUrl?: T;
-  hlsMode?: T;
-  hlsSegmentDuration?: T;
   mobileAppEnabled?: T;
   mobileAppGithubRepo?: T;
   mobileAppLatestVersion?: T;

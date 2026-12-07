@@ -5,7 +5,6 @@ import { canManageChannel } from '@/access/canManageChannel'
 import { canReadChannel } from '@/access/canReadChannel'
 import { slugifyChannelName } from '@/lib/channel-identity'
 import { getLiveKitRoomName } from '@/lib/livekit'
-import { syncChannelHlsPlaybackUrl } from '@/lib/streaming/resolve-channel-stream'
 import { generatePublicId } from '@/lib/private-links'
 import { hashSpeakerPassword } from '@/lib/speaker-password'
 
@@ -163,14 +162,6 @@ export const Channels: CollectionConfig = {
                   defaultValue: true,
                 },
                 {
-                  name: 'hlsEnabled',
-                  type: 'checkbox',
-                  defaultValue: true,
-                  admin: {
-                    description: 'Enable LL-HLS compatibility fallback for this channel.',
-                  },
-                },
-                {
                   name: 'videoEnabled',
                   type: 'checkbox',
                   defaultValue: false,
@@ -184,35 +175,6 @@ export const Channels: CollectionConfig = {
             {
               name: 'icecastFallbackUrl',
               type: 'text',
-            },
-            {
-              name: 'hlsPlaybackUrl',
-              type: 'text',
-              admin: {
-                description: 'Auto-generated HLS manifest URL when egress is active.',
-                readOnly: true,
-              },
-            },
-            {
-              name: 'hlsEgressStatus',
-              type: 'select',
-              defaultValue: 'idle',
-              options: [
-                { label: 'Idle', value: 'idle' },
-                { label: 'Starting', value: 'starting' },
-                { label: 'Live', value: 'live' },
-                { label: 'Error', value: 'error' },
-              ],
-              admin: {
-                readOnly: true,
-              },
-            },
-            {
-              name: 'hlsEgressId',
-              type: 'text',
-              admin: {
-                readOnly: true,
-              },
             },
             {
               name: 'audioQuality',
@@ -398,27 +360,6 @@ export const Channels: CollectionConfig = {
             nextData.livekitRoomName = defaultRoomName
           }
 
-          const settings = await req.payload.findGlobal({
-            slug: 'site-settings',
-            overrideAccess: true,
-            req,
-          })
-
-          if (nextData.hlsEnabled === true) {
-            nextData.hlsPlaybackUrl = syncChannelHlsPlaybackUrl(
-              {
-                hlsEnabled: true,
-                hlsPlaybackUrl: typeof nextData.hlsPlaybackUrl === 'string' ? nextData.hlsPlaybackUrl : null,
-                slug: channelSlug,
-              },
-              { slug: eventSlug },
-              settings,
-            )
-          } else if (nextData.hlsEnabled === false) {
-            nextData.hlsPlaybackUrl = null
-            nextData.hlsEgressStatus = 'idle'
-            nextData.hlsEgressId = null
-          }
         }
 
         return nextData

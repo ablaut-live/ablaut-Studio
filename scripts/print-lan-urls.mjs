@@ -43,14 +43,12 @@ if (!lanIp) {
 
 const appUrl = `http://${lanIp}:${appPort}`
 const livekitUrl = `ws://${lanIp}:${livekitPort}`
-const hlsUrl = `${appUrl}/hls`
 
 console.log('')
 console.log('Phone / tablet testing URLs (same Wi‑Fi as this PC):')
 console.log('')
 console.log(`  App:     ${appUrl}`)
 console.log(`  LiveKit: ${livekitUrl}`)
-console.log(`  HLS:     ${hlsUrl}`)
 console.log('')
 console.log('Recommended split test setup:')
 console.log(`  PC speaker (mic works):  http://localhost:${appPort}/speak/{event}/{channel}`)
@@ -90,7 +88,6 @@ if (shouldWriteEnv) {
     let content = readFileSync(envPath, 'utf8')
     content = upsertEnvValue(content, 'NEXT_PUBLIC_APP_URL', appUrl)
     content = upsertEnvValue(content, 'PUBLIC_BASE_URL', appUrl)
-    content = upsertEnvValue(content, 'HLS_PUBLIC_BASE_URL', hlsUrl)
     content = upsertEnvValue(content, 'LIVEKIT_PUBLIC_URL', livekitUrl)
     writeFileSync(envPath, content, 'utf8')
     console.log(`Updated ${envPath}`)

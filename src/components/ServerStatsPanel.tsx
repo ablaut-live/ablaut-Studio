@@ -199,9 +199,6 @@ export function ServerStatsPanel() {
             <strong>{stats.livekit.rooms ?? '–'}</strong> room{stats.livekit.rooms === 1 ? '' : 's'} ·{' '}
             <strong>{stats.livekit.participants ?? '–'}</strong> connected
           </p>
-          <p className="text-xs" style={{ color: 'var(--us-muted)' }}>
-            Listener fallback (LL-HLS): {stats.streaming.hlsEgress ? 'on' : 'off'}
-          </p>
         </Tile>
 
         <Tile label="Database">

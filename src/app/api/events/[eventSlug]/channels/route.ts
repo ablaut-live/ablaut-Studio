@@ -48,7 +48,6 @@ export async function GET(_request: Request, { params }: RouteContext) {
 
       return {
         description: channel.description,
-        hlsEnabled: channel.hlsEnabled,
         icecastFallbackUrl: channel.icecastFallbackUrl,
         languageCode: publicLanguage.languageCode,
         languageLabel: publicLanguage.languageLabel,

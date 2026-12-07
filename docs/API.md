@@ -71,8 +71,6 @@ Response:
     "listenerTokenMode": "public",
     "speakerPasswordEnabled": false,
     "webrtcEnabled": true,
-    "hlsEnabled": true,
-    "hlsUrl": "https://app.example.com/hls/event-slug/en/live.m3u8",
     "icecastFallbackUrl": null,
     "recommendedTransport": "webrtc",
     "transportStatus": "live"
@@ -167,7 +165,6 @@ Response:
       "speakerPageEnabled": true,
       "listenerTokenMode": "public",
       "webrtcEnabled": true,
-      "hlsEnabled": false,
       "icecastFallbackUrl": null
     }
   ]

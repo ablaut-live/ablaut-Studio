@@ -11,7 +11,6 @@ type OldChannel = {
   enabled?: unknown
   eventId?: unknown
   eventSlug?: unknown
-  hlsEnabled?: unknown
   icecastFallbackUrl?: unknown
   id?: unknown
   languageCode?: unknown
@@ -356,7 +355,6 @@ async function importChannel(oldChannel: OldChannel, event: ImportedEventRef) {
     description: stringValue(oldChannel.description),
     enabled: booleanValue(oldChannel.enabled, true),
     event: event.id,
-    hlsEnabled: booleanValue(oldChannel.hlsEnabled, true),
     icecastFallbackUrl: stringValue(oldChannel.icecastFallbackUrl),
     languageCode: stringValue(oldChannel.languageCode),
     languageLabel: stringValue(oldChannel.languageLabel),

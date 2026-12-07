@@ -10,7 +10,7 @@ Use these labels in admin UI, share surfaces, and help text. Technical names sta
 | **URL name** | Slug used in `/listen/...` and `/speak/...` paths | “Slug” alone without explanation |
 | **Share & print** | Event hub: all QRs, copy links, download PNGs | Scattered icon-only QR buttons |
 | **Listen now** | Primary action on public listener page (WebRTC first) | “Connect with WebRTC” as primary |
-| **Having trouble?** | Collapsed advanced transport (LL-HLS, reconnect, Safari hints) | Exposing HLS/WebRTC jargon upfront |
+| **Having trouble?** | Collapsed advanced transport (compatibility stream, reconnect, Safari hints) | Exposing WebRTC jargon upfront |
 | **Share listener QR** | In-app QR on speaker/listener screens encoding `/listen/{event}/{channel}` for phone-to-phone sharing | Speaker URL in share QR |
 | **Channel enabled** | Channel can be used when live | `enabled` field name |
 | **Listener page** | Public page at `/listen/{event}/{channel}` | `listenerPageEnabled` |
