@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 
 import {
   clearDevicePreset,
+  describeCaptureError,
   describeDeviceMatch,
   loadDevicePreset,
   resolveDevice,
@@ -120,5 +121,42 @@ describe('video constraints', () => {
 
   it('asks for 720p25, enough for lip reading', () => {
     expect(videoConstraints('id-vmix').resolution).toEqual({ frameRate: 25, height: 720, width: 1280 })
+  })
+})
+
+describe('capture errors', () => {
+  function err(name: string) {
+    const error = new Error(name)
+    error.name = name
+    return error
+  }
+
+  it('points at the application holding the device, not at permissions', () => {
+    const message = describeCaptureError(err('NotReadableError'), 'camera')
+
+    expect(message).toContain('in use by another application')
+    expect(message).toContain('vMix')
+    expect(message).not.toContain('Allow it')
+  })
+
+  it('treats AbortError the same way, since it means the same thing in practice', () => {
+    expect(describeCaptureError(err('AbortError'), 'camera')).toContain('in use by another application')
+  })
+
+  it('only talks about permission when permission is the problem', () => {
+    const message = describeCaptureError(err('NotAllowedError'), 'microphone')
+
+    expect(message).toContain('blocked')
+    expect(message).not.toContain('in use by another application')
+  })
+
+  it('distinguishes a missing device from a stale saved one', () => {
+    expect(describeCaptureError(err('NotFoundError'), 'camera')).toContain('No camera was found')
+    expect(describeCaptureError(err('OverconstrainedError'), 'camera')).toContain('no longer matches')
+  })
+
+  it('still says something useful for an unknown failure', () => {
+    expect(describeCaptureError(err('WeirdError'), 'camera')).toContain('could not be opened')
+    expect(describeCaptureError('not an error', 'camera')).toContain('could not be opened')
   })
 })

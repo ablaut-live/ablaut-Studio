@@ -15,6 +15,7 @@ import {
   type DynamicsSettings,
 } from '@/lib/speaker-dynamics'
 import {
+  describeCaptureError,
   describeDeviceMatch,
   devicePresetsAvailable,
   loadDevicePreset,
@@ -232,15 +233,45 @@ export function SpeakerAccessPanel({
     setPublishState('loading-devices')
     setPublishMessage(videoEnabled ? 'Loading microphones and cameras...' : 'Loading microphones...')
 
-    try {
-      await navigator.mediaDevices.getUserMedia({
-        audio: audioConstraints(),
-        video: videoEnabled,
-      })
+    // Audio and video permission are requested separately and on purpose. Asked
+    // for together, a camera that will not open takes the whole call down with
+    // it, so no microphones are enumerated either and the page cannot publish
+    // audio — worse than having no camera at all.
+    const cameraNotices: string[] = []
 
+    try {
+      const audioStream = await navigator.mediaDevices.getUserMedia({
+        audio: audioConstraints(),
+      })
+      for (const track of audioStream.getTracks()) {
+        track.stop()
+      }
+    } catch (audioError) {
+      console.error('Unable to open the microphone', audioError)
+      setPublishState('error')
+      setPublishMessage(describeCaptureError(audioError, 'microphone'))
+      return
+    }
+
+    let cameraUsable = videoEnabled
+
+    if (videoEnabled) {
+      try {
+        const videoStream = await navigator.mediaDevices.getUserMedia({ video: true })
+        for (const track of videoStream.getTracks()) {
+          track.stop()
+        }
+      } catch (videoError) {
+        console.error('Unable to open the camera', videoError)
+        cameraUsable = false
+        cameraNotices.push(describeCaptureError(videoError, 'camera'))
+      }
+    }
+
+    try {
       const devices = await navigator.mediaDevices.enumerateDevices()
       const audioInputs = devices.filter((device) => device.kind === 'audioinput')
-      const videoInputs = videoEnabled
+      const videoInputs = cameraUsable
         ? sortCamerasForMixer(devices.filter((device) => device.kind === 'videoinput'))
         : []
 
@@ -256,23 +287,21 @@ export function SpeakerAccessPanel({
         ? restorePreset(audioInputs, videoInputs)
         : ['Saved device choices are unavailable in this window, so the list starts from scratch each time.']
 
-      setDeviceNotices(notices)
+      setDeviceNotices([...cameraNotices, ...notices])
       setPublishState('idle')
       setPublishMessage(
-        audioInputs.length > 0
-          ? videoEnabled
-            ? 'Choose a microphone and camera, then start publishing.'
-            : 'Choose a microphone, then start publishing.'
-          : 'No microphone was found.',
+        audioInputs.length === 0
+          ? 'No microphone was found.'
+          : videoEnabled && !cameraUsable
+            ? 'Audio is ready. The camera could not be opened, so this channel will publish sound only.'
+            : videoEnabled
+              ? 'Choose a microphone and camera, then start publishing.'
+              : 'Choose a microphone, then start publishing.',
       )
     } catch (loadError) {
-      console.error('Unable to load capture devices', loadError)
+      console.error('Unable to list capture devices', loadError)
       setPublishState('error')
-      setPublishMessage(
-        videoEnabled
-          ? 'Microphone or camera permission was denied, or no device is available.'
-          : 'Microphone permission was denied or no microphone is available.',
-      )
+      setPublishMessage('This browser would not list the capture devices.')
     }
   }, [audioConstraints, restorePreset, videoEnabled])
 
@@ -646,7 +675,7 @@ export function SpeakerAccessPanel({
           >
             {publishState === 'connecting'
               ? 'Starting...'
-              : videoEnabled
+              : videoEnabled && cameras.length > 0
                 ? 'Start publishing audio and video'
                 : 'Start publishing audio'}
           </button>

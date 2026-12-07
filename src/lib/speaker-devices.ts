@@ -197,3 +197,31 @@ export function videoConstraints(deviceID?: string): VideoCaptureOptions {
     },
   }
 }
+
+/**
+ * Turns a getUserMedia failure into something an operator can act on.
+ *
+ * The distinction that matters in a hall: NotAllowedError means the browser
+ * or the person refused, while NotReadableError means permission was granted
+ * and the device still would not open — nearly always because another
+ * application already holds it. On a mixer machine that is usually vMix, and
+ * telling someone to "allow permission" when vMix has the camera sends them
+ * looking in the wrong place entirely.
+ */
+export function describeCaptureError(error: unknown, kind: 'camera' | 'microphone'): string {
+  const name = error instanceof Error ? error.name : ''
+
+  switch (name) {
+    case 'NotReadableError':
+    case 'AbortError':
+      return `The ${kind} is in use by another application, so the browser could not start it. Close whatever is holding it — on a mixer machine that is usually vMix, or another browser tab — then refresh devices.`
+    case 'NotAllowedError':
+      return `${kind === 'camera' ? 'Camera' : 'Microphone'} access was blocked. Allow it for this site in the browser's address bar, then refresh devices.`
+    case 'NotFoundError':
+      return `No ${kind} was found on this computer.`
+    case 'OverconstrainedError':
+      return `The saved ${kind} no longer matches a device on this computer. Pick one from the list.`
+    default:
+      return `The ${kind} could not be opened${name ? ` (${name})` : ''}.`
+  }
+}
