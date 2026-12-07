@@ -1,7 +1,7 @@
 {
   "name": "ablaut",
   "version": "0.1.0",
-  "description": "ablaut — Payload CMS 3 + Next.js live translation platform",
+  "description": "ablaut \u2014 Payload CMS 3 + Next.js live translation platform",
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "scripts": {
@@ -33,8 +33,6 @@
     "cross-env": "^7.0.3",
     "dotenv": "16.4.7",
     "graphql": "^16.8.1",
-    "hls": {},
-    "hls.js": "^1.6.16",
     "jszip": "^3.10.1",
     "livekit-client": "^2.19.0",
     "livekit-server-sdk": "^2.9.0",
