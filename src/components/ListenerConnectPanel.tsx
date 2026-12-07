@@ -61,6 +61,8 @@ export function ListenerConnectPanel({
   const mediaSessionCleanupRef = useRef<(() => void) | null>(null)
   const attachedTrackRef = useRef<RemoteTrack | null>(null)
   const pendingTrackRef = useRef<RemoteTrack | null>(null)
+  const videoRef = useRef<HTMLVideoElement>(null)
+  const attachedVideoRef = useRef<RemoteTrack | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [state, setState] = useState<ConnectionState>('idle')
   const [password, setPassword] = useState('')
@@ -72,6 +74,7 @@ export function ListenerConnectPanel({
   const [activeTransport, setActiveTransport] = useState<ActiveTransport>(null)
   const [needsAudioUnlock, setNeedsAudioUnlock] = useState(false)
   const [hasAudioElement, setHasAudioElement] = useState(false)
+  const [hasVideo, setHasVideo] = useState(false)
   const [isPlaying, setIsPlaying] = useState(false)
   const [isBuffering, setIsBuffering] = useState(false)
   const [isMuted, setIsMuted] = useState(false)
@@ -99,6 +102,54 @@ export function ListenerConnectPanel({
     },
     [],
   )
+
+  const isSpeakerVideoPublication = useCallback(
+    (participant: RemoteParticipant, publication: RemoteTrackPublication): boolean => {
+      return participant.identity.startsWith('speaker_') && publication.kind === Track.Kind.Video
+    },
+    [],
+  )
+
+  /**
+   * Stage video, for a translator who cannot see the platform. It is muted and
+   * plays inline: the sound always comes from the audio track, so a muted
+   * element is what lets it autoplay without a gesture.
+   */
+  const attachVideoTrack = useCallback((track: RemoteTrack) => {
+    const video = videoRef.current
+
+    if (track.kind !== Track.Kind.Video || !video) {
+      return false
+    }
+
+    if (attachedVideoRef.current?.sid === track.sid) {
+      return true
+    }
+
+    attachedVideoRef.current?.detach()
+    attachedVideoRef.current = track
+    track.attach(video)
+    setHasVideo(true)
+
+    void video.play().catch(() => {
+      // Muted inline video should autoplay; if it does not, the controls show.
+    })
+
+    return true
+  }, [])
+
+  const clearVideo = useCallback(() => {
+    attachedVideoRef.current?.detach()
+    attachedVideoRef.current = null
+
+    const video = videoRef.current
+
+    if (video) {
+      video.srcObject = null
+    }
+
+    setHasVideo(false)
+  }, [])
 
   const clearMediaSessionBinding = useCallback(() => {
     mediaSessionCleanupRef.current?.()
@@ -200,8 +251,33 @@ export function ListenerConnectPanel({
     [bindWebRtcMediaSession, channelName, syncPlaybackState],
   )
 
+  const attachExistingVideo = useCallback(
+    (room: Room) => {
+      for (const participant of room.remoteParticipants.values()) {
+        for (const publication of participant.trackPublications.values()) {
+          if (!isSpeakerVideoPublication(participant, publication)) {
+            continue
+          }
+
+          if (!publication.isSubscribed) {
+            void publication.setSubscribed(true)
+          }
+
+          if (publication.track) {
+            return attachVideoTrack(publication.track)
+          }
+        }
+      }
+
+      return false
+    },
+    [attachVideoTrack, isSpeakerVideoPublication],
+  )
+
   const attachExistingAudio = useCallback(
     (room: Room) => {
+      attachExistingVideo(room)
+
       for (const participant of room.remoteParticipants.values()) {
         for (const publication of participant.trackPublications.values()) {
           if (!isSpeakerAudioPublication(participant, publication)) {
@@ -220,7 +296,7 @@ export function ListenerConnectPanel({
 
       return false
     },
-    [attachAudioTrack, isSpeakerAudioPublication],
+    [attachAudioTrack, attachExistingVideo, isSpeakerAudioPublication],
   )
 
   useEffect(() => {
@@ -494,10 +570,27 @@ export function ListenerConnectPanel({
           (track: RemoteTrack, publication: RemoteTrackPublication, participant: RemoteParticipant) => {
             if (isSpeakerAudioPublication(participant, publication)) {
               attachAudioTrack(track)
+              return
+            }
+
+            if (isSpeakerVideoPublication(participant, publication)) {
+              attachVideoTrack(track)
             }
           },
         )
+        .on(RoomEvent.TrackUnsubscribed, (_track, publication, participant) => {
+          if (isSpeakerVideoPublication(participant, publication)) {
+            clearVideo()
+          }
+        })
         .on(RoomEvent.TrackPublished, (publication, participant) => {
+          if (isSpeakerVideoPublication(participant, publication)) {
+            if (!publication.isSubscribed) {
+              void publication.setSubscribed(true)
+            }
+            return
+          }
+
           if (!isSpeakerAudioPublication(participant, publication)) {
             return
           }
@@ -512,6 +605,7 @@ export function ListenerConnectPanel({
           setNeedsAudioUnlock(room.canPlaybackAudio === false)
         })
         .on(RoomEvent.Disconnected, () => {
+          clearVideo()
           clearWebRtcAudio()
 
           if (skipDisconnectResetRef.current) {
@@ -682,6 +776,13 @@ export function ListenerConnectPanel({
       ) : null}
 
       <audio ref={audioRef} className="hidden" playsInline preload="auto" />
+
+      <video
+        className={hasVideo ? 'mb-3 w-full rounded-2xl bg-black' : 'hidden'}
+        muted
+        playsInline
+        ref={videoRef}
+      />
 
       {showWebRtcPlayer ? (
         <LiveAudioPlayerShell
