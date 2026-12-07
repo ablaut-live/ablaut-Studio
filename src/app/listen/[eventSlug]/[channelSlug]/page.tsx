@@ -62,6 +62,7 @@ export default async function ListenPage({ params }: PageProps) {
             {listenerAvailable ? (
               <ListenerConnectPanel
                 channelName={channelName}
+                iosAppSourceUrl={context.settings?.iosAppSourceUrl ?? null}
                 channelSlug={channelSlug}
                 eventSlug={eventSlug}
                 eventTitle={eventTitle}

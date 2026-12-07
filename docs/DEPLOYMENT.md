@@ -193,3 +193,21 @@ QR codes and quick links prefer the current browser request host.
 - Cloud deployment: opening the app through `https://ablaut.example.com` creates QR links with that public domain.
 
 If a reverse proxy is used, make sure it forwards `Host` and `X-Forwarded-Proto` correctly.
+
+## iOS app (AltStore)
+
+TestFlight needs a paid Apple Developer account. AltStore Classic does not:
+ablaut-App's CI builds an unsigned `.ipa` and a `source.json`, you host both
+yourself, and iPhone users add the source URL in AltStore.
+
+To surface it, set **iOS app source URL** under Settings -> Mobile app to the
+address of that `source.json`. The listener page then shows an install prompt
+under "Having trouble?" to anyone who opens it. Leave it empty to hide it.
+
+The app matters on iOS because Safari stops audio when the screen turns off,
+which is exactly what a listener in a hall does with their phone.
+
+Note that AltStore signs the app on each user's own device with their own
+Apple ID, so a free account's signature lasts 7 days and the user refreshes
+it. Nothing you host expires; re-uploading the `.ipa` refreshes nobody. See
+`docs/IOS_SIDELOADING.md` in ablaut-App.
