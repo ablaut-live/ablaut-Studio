@@ -7,7 +7,21 @@ const securityHeaders = {
   'X-Content-Type-Options': 'nosniff',
   'X-Frame-Options': 'SAMEORIGIN',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
-  'Permissions-Policy': 'camera=(), geolocation=(), microphone=(self)',
+}
+
+/**
+ * The speaker page publishes stage video on video-flagged channels, so it
+ * needs the camera. Nothing else does, so the camera stays blocked everywhere
+ * else rather than being opened site-wide.
+ *
+ * `camera=()` denies it outright — including to our own origin, which is why
+ * a blanket deny made getUserMedia fail with a permissions-policy violation
+ * before the browser ever offered the user a prompt.
+ */
+export function permissionsPolicyForPath(pathname: string): string {
+  const cameraAllowed = pathname === '/speak' || pathname.startsWith('/speak/')
+
+  return `camera=(${cameraAllowed ? 'self' : ''}), geolocation=(), microphone=(self)`
 }
 
 export function middleware(request: NextRequest) {
@@ -50,6 +64,8 @@ export function middleware(request: NextRequest) {
   for (const [header, value] of Object.entries(securityHeaders)) {
     response.headers.set(header, value)
   }
+
+  response.headers.set('Permissions-Policy', permissionsPolicyForPath(pathname))
 
   if (request.nextUrl.protocol === 'https:' || process.env.PUBLIC_BASE_URL?.startsWith('https://')) {
     response.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
