@@ -34,10 +34,7 @@ const requiredPublicChannelKeys = {
     'listenerTokenMode',
     'speakerPasswordEnabled',
     'webrtcEnabled',
-    'hlsEnabled',
-    'hlsUrl',
     'icecastFallbackUrl',
-    'recommendedTransport',
     'transportStatus',
   ],
   livekit: ['roomName', 'tokenEndpoint', 'url'],
@@ -65,7 +62,7 @@ describe('public API contract fixtures', () => {
 
     expect(fixture.livekit.tokenEndpoint).toBe('/api/livekit/listener-token')
     expect(fixture.access.verifyPasswordEndpoint).toBe('/api/listener/verify-password')
-    expect(typeof fixture.channel.hlsUrl === 'string' || fixture.channel.hlsUrl === null).toBe(true)
+    expect(typeof fixture.channel.webrtcEnabled).toBe('boolean')
   })
 
   it('matches the mobile event directory response shape', () => {
