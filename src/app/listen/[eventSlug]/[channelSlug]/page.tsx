@@ -69,6 +69,7 @@ export default async function ListenPage({ params }: PageProps) {
                 hasListenerSession={hasListenerSession}
                 listenerPasswordEnabled={context?.event.listenerPasswordEnabled}
                 listenerTokenMode={context?.channel.listenerTokenMode}
+                videoEnabled={context.channel.videoEnabled === true}
                 webrtcEnabled={context?.channel.webrtcEnabled}
               />
             ) : (
