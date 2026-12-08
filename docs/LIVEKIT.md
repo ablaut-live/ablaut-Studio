@@ -86,7 +86,7 @@ Audio is published with DTX off and RED on. DTX silence detection misjudges a pr
 
 ## Stage Video
 
-A channel with `videoEnabled` set publishes stage video alongside the floor audio. It exists for one person: the away translator who cannot see the stage. It is not a listener feature, and no video reaches the congregation.
+A channel with `videoEnabled` set publishes stage video alongside the floor audio. It exists for one person: the away translator who cannot see the stage. Everyone else on the channel is there for the audio, so receivers treat video as optional and drop it when it is not being watched — see **Receiving stage video** below.
 
 Enable it per channel with the **Stage video** switch in the channel form, or `videoEnabled` in the Payload admin. The speaker page then shows a camera picker beside the microphone picker; on channels without the flag, nothing changes.
 
@@ -109,6 +109,22 @@ The speaker token already grants `canPublish: true` with no source restriction, 
 Audio is published first, on its own. If the camera fails, the page reports it and keeps the audio live: the translator switches to the audio-only channel, or to an SRT feed. There is no automatic failover to configure — the fallback is a person choosing a different channel.
 
 While publishing, the page holds a screen wake lock. A backgrounded tab is fine, because Chrome does not throttle an active WebRTC session behind another window, but sleep and screen lock do cut capture.
+
+### Receiving stage video
+
+The camera track is the expensive part of the stream — roughly an order of magnitude more data than the audio — so every receiver is built to shed it.
+
+| Receiver | Behaviour |
+| --- | --- |
+| Listener page | Shows the video, with a **Show video** switch to turn it off. On by default. |
+| Speaker page monitor | Always shows it; this is the translator's own feed. |
+| Mobile app | Shows it while the app is in the foreground, and drops it when the screen goes off. |
+
+All three **unsubscribe** rather than merely hide the element. That distinction is the whole point: a hidden `<video>` with a live subscription still pays for every frame. Both the listener page and the speaker monitor connect with `autoSubscribe`, so the camera arrives whether or not it is wanted and the server keeps sending until it is told to stop — the receiver has to say so explicitly.
+
+The listener's choice is remembered per channel in `localStorage` under `ablaut.listenerVideo.v1` (see `src/lib/listener-video.ts`). It is a per-browser convenience, not server state, and a listener who has never touched the switch gets whatever the channel publishes.
+
+In the mobile app the trigger is the Flutter app lifecycle: `resumed` subscribes, `paused`/`hidden`/`detached` unsubscribe, and `inactive` is ignored because it fires for the notification shade and incoming calls, where re-subscribing would cost more than it saves. Audio is never touched by any of this — background audio with the screen off is the only reason the app exists.
 
 ## Microphone Dynamics
 
