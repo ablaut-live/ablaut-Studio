@@ -3,6 +3,7 @@
 import { Room, RoomEvent, Track, type RemoteParticipant, type RemoteTrack, type RemoteTrackPublication } from 'livekit-client'
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react'
 
+import { AppleIcon } from '@/components/ActionIcons'
 import { AudioEffectToggle } from '@/components/AudioEffectToggle'
 import { CompatibilityAudioPlayer, unlockBrowserAudioPlayback } from '@/components/CompatibilityAudioPlayer'
 import { LiveAudioPlayerShell } from '@/components/LiveAudioPlayerShell'
@@ -26,7 +27,7 @@ type ListenerConnectPanelProps = {
   eventTitle: string
   fallbackUrl?: string | null
   hasListenerSession?: boolean
-  iosAppSourceUrl?: string | null
+  iosTestflightUrl?: null | string
   listenerPasswordEnabled?: boolean | null
   listenerTokenMode?: 'public' | 'password' | 'private' | null
   videoEnabled?: boolean | null
@@ -60,7 +61,7 @@ export function ListenerConnectPanel({
   fallbackUrl,
   hasListenerSession: initialHasListenerSession = false,
   listenerPasswordEnabled,
-  iosAppSourceUrl,
+  iosTestflightUrl,
   listenerTokenMode,
   videoEnabled,
   webrtcEnabled,
@@ -913,23 +914,22 @@ export function ListenerConnectPanel({
           Having trouble?
         </summary>
         <div className="mt-4 space-y-3">
-          {iosAppSourceUrl ? (
+          {iosTestflightUrl ? (
             <div className="rounded-2xl border px-4 py-3" style={{ borderColor: 'var(--us-border)' }}>
               <p className="text-sm font-semibold" style={{ color: 'var(--us-text)' }}>
                 Listening on an iPhone or iPad?
               </p>
               <p className="mt-1 text-sm leading-6" style={{ color: 'var(--us-muted)' }}>
-                Safari stops audio when the screen turns off. The app keeps playing. Install AltStore, then add this
-                source:
+                Safari stops the audio when the screen turns off. The app keeps playing.
               </p>
               <a
-                className="mt-2 block break-all text-sm font-medium"
-                href={iosAppSourceUrl}
+                className="us-button-secondary mt-3 inline-flex items-center gap-2 px-3 py-2 text-sm font-medium"
+                href={iosTestflightUrl}
                 rel="noreferrer"
-                style={{ color: 'var(--us-blue-dark)' }}
                 target="_blank"
               >
-                {iosAppSourceUrl}
+                <AppleIcon />
+                Install via TestFlight
               </a>
             </div>
           ) : null}

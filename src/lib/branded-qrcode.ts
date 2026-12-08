@@ -252,16 +252,19 @@ export async function generateBrandedRouteQrDataUrl(input: {
 }
 
 export async function generateBrandedDownloadQrDataUrl(input: {
+  platform?: 'android' | 'ios'
   style?: BrandedQrStyle
   url: string
-  version: string
+  version?: string
 }): Promise<string> {
+  const isAndroid = (input.platform ?? 'android') === 'android'
+
   return generateBrandedQrCardDataUrl({
-    footerLabel: 'android ablaut-app download',
+    footerLabel: isAndroid ? 'android ablaut-app download' : 'iphone ablaut-app · testflight',
     kind: 'download',
     // No version number: printed QR sheets should not go out of date with each release.
     primaryTitle: 'ablaut-app',
-    secondaryTitle: 'Latest version for Android',
+    secondaryTitle: isAndroid ? 'Latest version for Android' : 'Install on iPhone',
     style: input.style,
     url: input.url,
   })

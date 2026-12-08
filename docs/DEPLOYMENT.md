@@ -194,20 +194,32 @@ QR codes and quick links prefer the current browser request host.
 
 If a reverse proxy is used, make sure it forwards `Host` and `X-Forwarded-Proto` correctly.
 
-## iOS app (AltStore)
-
-TestFlight needs a paid Apple Developer account. AltStore Classic does not:
-ablaut-App's CI builds an unsigned `.ipa` and a `source.json`, you host both
-yourself, and iPhone users add the source URL in AltStore.
-
-To surface it, set **iOS app source URL** under Settings -> Mobile app to the
-address of that `source.json`. The listener page then shows an install prompt
-under "Having trouble?" to anyone who opens it. Leave it empty to hide it.
+## iOS app (TestFlight)
 
 The app matters on iOS because Safari stops audio when the screen turns off,
 which is exactly what a listener in a hall does with their phone.
 
-Note that AltStore signs the app on each user's own device with their own
-Apple ID, so a free account's signature lasts 7 days and the user refreshes
-it. Nothing you host expires; re-uploading the `.ipa` refreshes nobody. See
-`docs/IOS_SIDELOADING.md` in ablaut-App.
+iOS builds go out through **TestFlight**. Set **iOS app TestFlight URL** under
+Settings -> Mobile app to the public link
+(`https://testflight.apple.com/join/XXXXXXXX`), and it appears everywhere the
+Android download does:
+
+- the site footer, as a second entry with its own QR card
+- the listener page, under "Having trouble?"
+- the printed listener QR sheets, as a page after the Android one
+
+Leave it empty and none of those appear, which is the right state until the
+link exists. The two platforms are independent: the Android entry comes from a
+synced GitHub release, the iOS one from this field, and either can be set up
+without the other.
+
+A TestFlight link is not tied to a version, so it does not need updating when
+a new build ships. Two things about it do need remembering, though: builds
+expire after 90 days, so a quarterly release is the minimum to keep the app
+alive on testers' phones, and the first build of each version has to clear
+Beta App Review before external testers see it.
+
+Sideloading through AltStore was investigated and dropped — it needs AltServer
+on each user's own computer and a re-signature every 7 days, which is not
+something a congregation can be asked to do. See `docs/IOS_RELEASE.md` in
+ablaut-App.

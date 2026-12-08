@@ -788,13 +788,13 @@ export interface SiteSetting {
   livekitPublicUrl?: string | null;
   defaultQrStyle?: ('ablaut-default' | 'high-contrast') | null;
   /**
-   * Show the Android listener app download in the site footer with QR code.
+   * Show the listener app downloads in the site footer, on the listener page and on printed QR sheets.
    */
   mobileAppEnabled?: boolean | null;
   /**
-   * AltStore source JSON URL for the iOS app, e.g. https://apps.example.com/source.json. Shown on the listener page so iPhone users can add it in AltStore. Leave empty to hide it.
+   * TestFlight public link for the iOS app, e.g. https://testflight.apple.com/join/XXXXXXXX. Shown wherever the Android download is shown. Leave empty to hide it.
    */
-  iosAppSourceUrl?: string | null;
+  iosAppTestflightUrl?: string | null;
   /**
    * GitHub owner/repo used when syncing the latest release.
    */
@@ -842,7 +842,7 @@ export interface SiteSettingsSelect<T extends boolean = true> {
   livekitPublicUrl?: T;
   defaultQrStyle?: T;
   mobileAppEnabled?: T;
-  iosAppSourceUrl?: T;
+  iosAppTestflightUrl?: T;
   mobileAppGithubRepo?: T;
   mobileAppLatestVersion?: T;
   mobileAppLatestTag?: T;
