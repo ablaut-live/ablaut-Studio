@@ -114,6 +114,31 @@ function mobileAppFieldsFromSettings(settings: SiteSetting) {
   }
 }
 
+/**
+ * The TestFlight public link, or null when iOS is not set up.
+ *
+ * Deliberately separate from loadPublicMobileAppRelease: that one describes a
+ * GitHub release synced from the Android repo and returns null when none has
+ * been synced yet, whereas the iOS link is entered by hand and has to be able
+ * to appear on its own.
+ */
+export function iosTestflightUrlFromSettings(settings: SiteSetting): null | string {
+  if (settings.mobileAppEnabled === false) {
+    return null
+  }
+
+  return settings.iosAppTestflightUrl?.trim() || null
+}
+
+export async function loadIosTestflightUrl(payload: Payload): Promise<null | string> {
+  const settings = await payload.findGlobal({
+    slug: 'site-settings',
+    overrideAccess: true,
+  })
+
+  return iosTestflightUrlFromSettings(settings)
+}
+
 export function getMobileAppDownloadPath(): string {
   return '/api/public/mobile-app/download'
 }

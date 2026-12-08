@@ -16,7 +16,7 @@ import { isFeatureEnabled } from '@/features/types'
 import { getCurrentAppUser, requireAppUser } from '@/lib/app-auth'
 import { APP_PRONUNCIATION, APP_PRODUCT_NAME, APP_STUDIO_NAME } from '@/lib/branding'
 import { getRequestBaseUrl } from '@/lib/links'
-import { loadPublicMobileAppRelease } from '@/lib/mobile-app-release'
+import { loadIosTestflightUrl, loadPublicMobileAppRelease } from '@/lib/mobile-app-release'
 import {
   getAccessibleOrganizations,
   getCurrentOrganization,
@@ -101,15 +101,24 @@ export async function Layout({
   }
 
   const mobileRelease = await loadPublicMobileAppRelease(payload, await getRequestBaseUrl())
+  const iosTestflightUrl = await loadIosTestflightUrl(payload)
   const qrStyle = await getDefaultQrStyle()
   const mobileAppQrDataUrl =
     mobileRelease?.latestVersion && mobileRelease.downloadPageUrl
       ? await generateBrandedDownloadQrDataUrl({
+          platform: 'android',
           style: qrStyle,
           url: mobileRelease.downloadPageUrl,
           version: mobileRelease.latestVersion,
         })
       : null
+  const iosAppQrDataUrl = iosTestflightUrl
+    ? await generateBrandedDownloadQrDataUrl({
+        platform: 'ios',
+        style: qrStyle,
+        url: iosTestflightUrl,
+      })
+    : null
 
   const showAppMenu = Boolean(user)
   const isSuperAdmin = user ? isSuperAdminUser(user) : false
@@ -276,7 +285,15 @@ export async function Layout({
                     <AppDownloadFooterLink
                       downloadPageUrl={mobileRelease.downloadPageUrl}
                       latestVersion={mobileRelease.latestVersion}
+                      platform="android"
                       qrDataUrl={mobileAppQrDataUrl}
+                    />
+                  ) : null}
+                  {iosTestflightUrl && iosAppQrDataUrl ? (
+                    <AppDownloadFooterLink
+                      downloadPageUrl={iosTestflightUrl}
+                      platform="ios"
+                      qrDataUrl={iosAppQrDataUrl}
                     />
                   ) : null}
                 </span>

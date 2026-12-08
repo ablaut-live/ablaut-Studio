@@ -83,15 +83,16 @@ export const SiteSettings: GlobalConfig = {
               type: 'checkbox',
               defaultValue: true,
               admin: {
-                description: 'Show the Android listener app download in the site footer with QR code.',
+                description:
+                  'Show the listener app downloads in the site footer, on the listener page and on printed QR sheets.',
               },
             },
             {
-              name: 'iosAppSourceUrl',
+              name: 'iosAppTestflightUrl',
               type: 'text',
               admin: {
                 description:
-                  'AltStore source JSON URL for the iOS app, e.g. https://apps.example.com/source.json. Shown on the listener page so iPhone users can add it in AltStore. Leave empty to hide it.',
+                  'TestFlight public link for the iOS app, e.g. https://testflight.apple.com/join/XXXXXXXX. Shown wherever the Android download is shown. Leave empty to hide it.',
               },
             },
             {

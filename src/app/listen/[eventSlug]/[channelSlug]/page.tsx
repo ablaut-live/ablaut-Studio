@@ -6,6 +6,7 @@ import { Layout } from '@/components/Layout'
 import { ListenerConnectPanel } from '@/components/ListenerConnectPanel'
 import { getListenerSessionCookieName, verifyListenerSessionToken } from '@/lib/listener-password'
 import { formatEventChannelTitle } from '@/lib/branding'
+import { iosTestflightUrlFromSettings } from '@/lib/mobile-app-release'
 import { getPublicChannelContext, isListenerPubliclyAvailable } from '@/lib/public-channel'
 import { resolveChannelStreamInfo } from '@/lib/streaming/resolve-channel-stream'
 
@@ -62,7 +63,7 @@ export default async function ListenPage({ params }: PageProps) {
             {listenerAvailable ? (
               <ListenerConnectPanel
                 channelName={channelName}
-                iosAppSourceUrl={context.settings?.iosAppSourceUrl ?? null}
+                iosTestflightUrl={iosTestflightUrlFromSettings(context.settings)}
                 channelSlug={channelSlug}
                 eventSlug={eventSlug}
                 eventTitle={eventTitle}
