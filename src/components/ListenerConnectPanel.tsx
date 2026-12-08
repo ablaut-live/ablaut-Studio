@@ -3,8 +3,14 @@
 import { Room, RoomEvent, Track, type RemoteParticipant, type RemoteTrack, type RemoteTrackPublication } from 'livekit-client'
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react'
 
+import { AudioEffectToggle } from '@/components/AudioEffectToggle'
 import { CompatibilityAudioPlayer, unlockBrowserAudioPlayback } from '@/components/CompatibilityAudioPlayer'
 import { LiveAudioPlayerShell } from '@/components/LiveAudioPlayerShell'
+import {
+  listenerVideoKey,
+  loadListenerVideoPreference,
+  saveListenerVideoPreference,
+} from '@/lib/listener-video'
 import {
   bindMediaSession,
   configureMediaPlaybackSession,
@@ -23,6 +29,7 @@ type ListenerConnectPanelProps = {
   iosAppSourceUrl?: string | null
   listenerPasswordEnabled?: boolean | null
   listenerTokenMode?: 'public' | 'password' | 'private' | null
+  videoEnabled?: boolean | null
   webrtcEnabled?: boolean | null
 }
 
@@ -55,6 +62,7 @@ export function ListenerConnectPanel({
   listenerPasswordEnabled,
   iosAppSourceUrl,
   listenerTokenMode,
+  videoEnabled,
   webrtcEnabled,
 }: ListenerConnectPanelProps) {
   const audioRef = useRef<HTMLAudioElement>(null)
@@ -77,6 +85,14 @@ export function ListenerConnectPanel({
   const [needsAudioUnlock, setNeedsAudioUnlock] = useState(false)
   const [hasAudioElement, setHasAudioElement] = useState(false)
   const [hasVideo, setHasVideo] = useState(false)
+  // Starts true so the server-rendered markup matches the first client render;
+  // the stored choice is read in an effect below.
+  const [showVideo, setShowVideo] = useState(true)
+  // The room event handlers are registered once at connect time, so they read
+  // the live choice through a ref rather than a captured state value.
+  const showVideoRef = useRef(true)
+  const videoPreferenceLoadedRef = useRef(false)
+  const videoPreferenceKey = listenerVideoKey(eventSlug, channelSlug)
   const [isPlaying, setIsPlaying] = useState(false)
   const [isBuffering, setIsBuffering] = useState(false)
   const [isMuted, setIsMuted] = useState(false)
@@ -152,6 +168,35 @@ export function ListenerConnectPanel({
 
     setHasVideo(false)
   }, [])
+
+  /**
+   * Subscribes or unsubscribes every speaker camera track in the room.
+   *
+   * Unsubscribing is what actually stops the bytes arriving. The room connects
+   * with autoSubscribe, so a listener who wants audio only is subscribed to the
+   * camera before this runs, and the server keeps sending until it is told not
+   * to.
+   */
+  const applyVideoSubscription = useCallback(
+    (room: null | Room, subscribed: boolean) => {
+      if (!room) {
+        return
+      }
+
+      for (const participant of room.remoteParticipants.values()) {
+        for (const publication of participant.trackPublications.values()) {
+          if (!isSpeakerVideoPublication(participant, publication)) {
+            continue
+          }
+
+          if (publication.isSubscribed !== subscribed) {
+            void publication.setSubscribed(subscribed)
+          }
+        }
+      }
+    },
+    [isSpeakerVideoPublication],
+  )
 
   const clearMediaSessionBinding = useCallback(() => {
     mediaSessionCleanupRef.current?.()
@@ -254,7 +299,11 @@ export function ListenerConnectPanel({
   )
 
   const attachExistingVideo = useCallback(
-    (room: Room) => {
+    (room: null | Room) => {
+      if (!room || !showVideoRef.current) {
+        return false
+      }
+
       for (const participant of room.remoteParticipants.values()) {
         for (const publication of participant.trackPublications.values()) {
           if (!isSpeakerVideoPublication(participant, publication)) {
@@ -313,6 +362,38 @@ export function ListenerConnectPanel({
       roomRef.current = null
     }
   }, [channelSlug, eventSlug, clearWebRtcAudio])
+
+  useEffect(() => {
+    if (!videoEnabled) {
+      return
+    }
+
+    const stored = loadListenerVideoPreference(videoPreferenceKey)
+    showVideoRef.current = stored
+    videoPreferenceLoadedRef.current = true
+    setShowVideo(stored)
+  }, [videoEnabled, videoPreferenceKey])
+
+  useEffect(() => {
+    showVideoRef.current = showVideo
+
+    // Only once the stored choice has been read, so the default does not get
+    // written back as if the listener had chosen it.
+    if (videoPreferenceLoadedRef.current) {
+      saveListenerVideoPreference(videoPreferenceKey, showVideo)
+    }
+
+    applyVideoSubscription(roomRef.current, showVideo)
+
+    if (showVideo) {
+      // A track that has to be re-subscribed arrives through TrackSubscribed;
+      // this only picks up one that is already here.
+      attachExistingVideo(roomRef.current)
+      return
+    }
+
+    clearVideo()
+  }, [applyVideoSubscription, attachExistingVideo, clearVideo, showVideo, videoPreferenceKey])
 
   useEffect(() => {
     if (activeTransport === 'compatibility' || !pendingTrackRef.current) {
@@ -576,6 +657,12 @@ export function ListenerConnectPanel({
             }
 
             if (isSpeakerVideoPublication(participant, publication)) {
+              // autoSubscribe hands us the camera whether or not it is wanted.
+              if (!showVideoRef.current) {
+                void publication.setSubscribed(false)
+                return
+              }
+
               attachVideoTrack(track)
             }
           },
@@ -587,8 +674,8 @@ export function ListenerConnectPanel({
         })
         .on(RoomEvent.TrackPublished, (publication, participant) => {
           if (isSpeakerVideoPublication(participant, publication)) {
-            if (!publication.isSubscribed) {
-              void publication.setSubscribed(true)
+            if (publication.isSubscribed !== showVideoRef.current) {
+              void publication.setSubscribed(showVideoRef.current)
             }
             return
           }
@@ -785,6 +872,18 @@ export function ListenerConnectPanel({
         playsInline
         ref={videoRef}
       />
+
+      {videoEnabled ? (
+        <div className="mb-3">
+          <AudioEffectToggle
+            checked={showVideo}
+            hint="Audio only uses far less data. Turn this off if you are on mobile data, or if you just want to listen."
+            label="Show video"
+            onChange={setShowVideo}
+            tone="blue"
+          />
+        </div>
+      ) : null}
 
       {showWebRtcPlayer ? (
         <LiveAudioPlayerShell
