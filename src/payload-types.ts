@@ -792,6 +792,10 @@ export interface SiteSetting {
    */
   mobileAppEnabled?: boolean | null;
   /**
+   * AltStore source JSON URL for the iOS app, e.g. https://apps.example.com/source.json. Shown on the listener page so iPhone users can add it in AltStore. Leave empty to hide it.
+   */
+  iosAppSourceUrl?: string | null;
+  /**
    * GitHub owner/repo used when syncing the latest release.
    */
   mobileAppGithubRepo?: string | null;
@@ -838,6 +842,7 @@ export interface SiteSettingsSelect<T extends boolean = true> {
   livekitPublicUrl?: T;
   defaultQrStyle?: T;
   mobileAppEnabled?: T;
+  iosAppSourceUrl?: T;
   mobileAppGithubRepo?: T;
   mobileAppLatestVersion?: T;
   mobileAppLatestTag?: T;

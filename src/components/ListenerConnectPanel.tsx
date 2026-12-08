@@ -26,6 +26,7 @@ type ListenerConnectPanelProps = {
   eventTitle: string
   fallbackUrl?: string | null
   hasListenerSession?: boolean
+  iosAppSourceUrl?: string | null
   listenerPasswordEnabled?: boolean | null
   listenerTokenMode?: 'public' | 'password' | 'private' | null
   videoEnabled?: boolean | null
@@ -59,6 +60,7 @@ export function ListenerConnectPanel({
   fallbackUrl,
   hasListenerSession: initialHasListenerSession = false,
   listenerPasswordEnabled,
+  iosAppSourceUrl,
   listenerTokenMode,
   videoEnabled,
   webrtcEnabled,
@@ -911,6 +913,26 @@ export function ListenerConnectPanel({
           Having trouble?
         </summary>
         <div className="mt-4 space-y-3">
+          {iosAppSourceUrl ? (
+            <div className="rounded-2xl border px-4 py-3" style={{ borderColor: 'var(--us-border)' }}>
+              <p className="text-sm font-semibold" style={{ color: 'var(--us-text)' }}>
+                Listening on an iPhone or iPad?
+              </p>
+              <p className="mt-1 text-sm leading-6" style={{ color: 'var(--us-muted)' }}>
+                Safari stops audio when the screen turns off. The app keeps playing. Install AltStore, then add this
+                source:
+              </p>
+              <a
+                className="mt-2 block break-all text-sm font-medium"
+                href={iosAppSourceUrl}
+                rel="noreferrer"
+                style={{ color: 'var(--us-blue-dark)' }}
+                target="_blank"
+              >
+                {iosAppSourceUrl}
+              </a>
+            </div>
+          ) : null}
           <div className="flex flex-wrap items-center justify-center gap-2">
             <span className={`us-chip ${activeTransport === 'webrtc' ? 'us-chip-blue' : 'us-chip-muted'}`}>
               {activeTransport === 'webrtc' ? 'Live: low-latency' : 'Primary: low-latency'}

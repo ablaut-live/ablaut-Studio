@@ -18,6 +18,7 @@ import * as migration_20261101_120000_organization_public_key from './20261101_1
 import * as migration_20261102_120000_backfill_public_ids from './20261102_120000_backfill_public_ids';
 import * as migration_20261206_120000_channel_video_enabled from './20261206_120000_channel_video_enabled';
 import * as migration_20261207_120000_remove_hls from './20261207_120000_remove_hls';
+import * as migration_20261208_120000_ios_app_source_url from './20261208_120000_ios_app_source_url';
 
 export const migrations = [
   {
@@ -119,5 +120,10 @@ export const migrations = [
     up: migration_20261207_120000_remove_hls.up,
     down: migration_20261207_120000_remove_hls.down,
     name: '20261207_120000_remove_hls'
+  },
+  {
+    up: migration_20261208_120000_ios_app_source_url.up,
+    down: migration_20261208_120000_ios_app_source_url.down,
+    name: '20261208_120000_ios_app_source_url'
   },
 ];

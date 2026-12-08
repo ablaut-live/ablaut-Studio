@@ -87,6 +87,14 @@ export const SiteSettings: GlobalConfig = {
               },
             },
             {
+              name: 'iosAppSourceUrl',
+              type: 'text',
+              admin: {
+                description:
+                  'AltStore source JSON URL for the iOS app, e.g. https://apps.example.com/source.json. Shown on the listener page so iPhone users can add it in AltStore. Leave empty to hide it.',
+              },
+            },
+            {
               name: 'mobileAppGithubRepo',
               type: 'text',
               defaultValue: 'silvansan/ablaut-App',
