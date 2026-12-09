@@ -5,6 +5,7 @@ import { FormEvent, useCallback, useEffect, useRef, useState } from 'react'
 
 import { AppleIcon, CollapseImageIcon, ExpandImageIcon } from '@/components/ActionIcons'
 import { AudioEffectToggle } from '@/components/AudioEffectToggle'
+import { iosInstallCopy } from '@/lib/ios-install'
 import { CompatibilityAudioPlayer, unlockBrowserAudioPlayback } from '@/components/CompatibilityAudioPlayer'
 import { LiveAudioPlayerShell } from '@/components/LiveAudioPlayerShell'
 import {
@@ -1016,7 +1017,7 @@ export function ListenerConnectPanel({
                 target="_blank"
               >
                 <AppleIcon />
-                Install via TestFlight
+                {iosInstallCopy(iosTestflightUrl).listenerAction}
               </a>
             </div>
           ) : null}

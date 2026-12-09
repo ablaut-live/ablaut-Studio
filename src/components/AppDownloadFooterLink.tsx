@@ -5,14 +5,16 @@ import { useState } from 'react'
 import { AndroidIcon, AppleIcon, DownloadIcon, OpenLinkIcon, QRCodeIcon } from '@/components/ActionIcons'
 import { ModalPortal } from '@/components/ModalPortal'
 import { QrCardPreview } from '@/components/QrCardPreview'
+import { iosInstallCopy } from '@/lib/ios-install'
 
 export type AppPlatform = 'android' | 'ios'
 
 type AppDownloadFooterLinkProps = {
-  /** APK download page for Android, TestFlight public link for iOS. */
+  /** APK download page for Android; the TestFlight or App Store link for iOS. */
   downloadPageUrl: string
-  /** Android only: the synced release version. iOS has no version here,
-   *  because a TestFlight link does not change between builds. */
+  /** Android only: the synced release version. An iOS install link carries no
+   *  version, because neither a TestFlight nor an App Store link changes
+   *  between builds. */
   latestVersion?: string
   platform: AppPlatform
   qrDataUrl: string
@@ -26,16 +28,6 @@ const COPY = {
     scan: 'Scan to download the Android app.',
     trigger: 'ablaut-app: Android',
   },
-  ios: {
-    action: 'Open in TestFlight',
-    dialogLabel: 'iOS app install',
-    heading: 'Install on iPhone via TestFlight',
-    // TestFlight itself is a free App Store app, and Apple's link handles
-    // sending people there first, so this says what to expect rather than
-    // giving instructions nobody reads off a QR card.
-    scan: 'Scan to install the iOS app. Opens TestFlight, or the App Store to get it first.',
-    trigger: 'ablaut-app: iPhone',
-  },
 } as const
 
 export function AppDownloadFooterLink({
@@ -45,8 +37,19 @@ export function AppDownloadFooterLink({
   qrDataUrl,
 }: AppDownloadFooterLinkProps) {
   const [open, setOpen] = useState(false)
-  const copy = COPY[platform]
   const isAndroid = platform === 'android'
+  // iOS wording depends on where the link actually goes, so that swapping a
+  // TestFlight link for an App Store one relabels everything by itself.
+  const ios = iosInstallCopy(downloadPageUrl)
+  const copy = isAndroid
+    ? COPY.android
+    : {
+        action: ios.action,
+        dialogLabel: 'iOS app install',
+        heading: ios.heading,
+        scan: ios.scan,
+        trigger: 'ablaut-app: iPhone',
+      }
   const fileSuffix = isAndroid && latestVersion ? `-v${latestVersion}` : ''
 
   return (
@@ -102,7 +105,7 @@ export function AppDownloadFooterLink({
                   alt={
                     isAndroid
                       ? `QR code to download ablaut Android app v${latestVersion ?? ''}`
-                      : 'QR code to install the ablaut iPhone app via TestFlight'
+                      : ios.qrAlt
                   }
                   qrDataUrl={qrDataUrl}
                 />

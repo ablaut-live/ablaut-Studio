@@ -3,6 +3,7 @@ import path from 'node:path'
 
 import QRCode from 'qrcode'
 import sharp from 'sharp'
+import { iosInstallCopy } from '@/lib/ios-install'
 
 export const ABLAUT_QR_COLORS = {
   greenDark: '#163f35',
@@ -258,13 +259,16 @@ export async function generateBrandedDownloadQrDataUrl(input: {
   version?: string
 }): Promise<string> {
   const isAndroid = (input.platform ?? 'android') === 'android'
+  // A printed sheet should say where the code actually leads, so the iOS
+  // labels come from the URL rather than being fixed here.
+  const ios = iosInstallCopy(input.url)
 
   return generateBrandedQrCardDataUrl({
-    footerLabel: isAndroid ? 'android ablaut-app download' : 'iphone ablaut-app · testflight',
+    footerLabel: isAndroid ? 'android ablaut-app download' : ios.qrFooterLabel,
     kind: 'download',
     // No version number: printed QR sheets should not go out of date with each release.
     primaryTitle: 'ablaut-app',
-    secondaryTitle: isAndroid ? 'Latest version for Android' : 'Install on iPhone',
+    secondaryTitle: isAndroid ? 'Latest version for Android' : ios.qrTitle,
     style: input.style,
     url: input.url,
   })
