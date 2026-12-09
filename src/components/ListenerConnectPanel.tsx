@@ -3,7 +3,7 @@
 import { Room, RoomEvent, Track, type RemoteParticipant, type RemoteTrack, type RemoteTrackPublication } from 'livekit-client'
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react'
 
-import { AppleIcon } from '@/components/ActionIcons'
+import { AppleIcon, CollapseImageIcon, ExpandImageIcon } from '@/components/ActionIcons'
 import { AudioEffectToggle } from '@/components/AudioEffectToggle'
 import { CompatibilityAudioPlayer, unlockBrowserAudioPlayback } from '@/components/CompatibilityAudioPlayer'
 import { LiveAudioPlayerShell } from '@/components/LiveAudioPlayerShell'
@@ -19,6 +19,25 @@ import {
   isMobileWebListener,
   resolveDefaultArtworkUrl,
 } from '@/lib/streaming/media-session'
+
+/**
+ * The Fullscreen API is still prefixed in Safari, and the DOM typings do not
+ * carry the prefixed members, so they are declared here rather than reached
+ * for with `any`.
+ */
+type FullscreenCapableDocument = Document & {
+  webkitExitFullscreen?: () => Promise<void> | void
+  webkitFullscreenElement?: Element | null
+}
+
+type FullscreenCapableElement = HTMLElement & {
+  webkitRequestFullscreen?: () => Promise<void> | void
+}
+
+/** iPhone Safari puts no arbitrary element full screen — only a video, and only through this. */
+type IosFullscreenVideo = HTMLVideoElement & {
+  webkitEnterFullscreen?: () => void
+}
 
 type ListenerConnectPanelProps = {
   channelName: string
@@ -73,6 +92,8 @@ export function ListenerConnectPanel({
   const attachedTrackRef = useRef<RemoteTrack | null>(null)
   const pendingTrackRef = useRef<RemoteTrack | null>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
+  const videoShellRef = useRef<HTMLDivElement>(null)
+  const [isFullscreen, setIsFullscreen] = useState(false)
   const attachedVideoRef = useRef<RemoteTrack | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [state, setState] = useState<ConnectionState>('idle')
@@ -155,6 +176,49 @@ export function ListenerConnectPanel({
     })
 
     return true
+  }, [])
+
+  useEffect(() => {
+    const syncFullscreen = () => {
+      const doc = document as FullscreenCapableDocument
+      setIsFullscreen(Boolean(doc.fullscreenElement ?? doc.webkitFullscreenElement))
+    }
+
+    // Covers Escape and the browser's own chrome, not just our button.
+    document.addEventListener('fullscreenchange', syncFullscreen)
+    document.addEventListener('webkitfullscreenchange', syncFullscreen)
+
+    return () => {
+      document.removeEventListener('fullscreenchange', syncFullscreen)
+      document.removeEventListener('webkitfullscreenchange', syncFullscreen)
+    }
+  }, [])
+
+  const toggleFullscreen = useCallback(() => {
+    const shell = videoShellRef.current as FullscreenCapableElement | null
+
+    if (!shell) {
+      return
+    }
+
+    const doc = document as FullscreenCapableDocument
+
+    if (doc.fullscreenElement ?? doc.webkitFullscreenElement) {
+      void (doc.exitFullscreen?.() ?? doc.webkitExitFullscreen?.())
+      return
+    }
+
+    // On an iPhone the shell cannot go full screen at all, so the video goes
+    // instead. That hands over to the native player, which is fine here:
+    // the track is muted and the audio plays separately.
+    const iosVideo = videoRef.current as IosFullscreenVideo | null
+
+    if (!shell.requestFullscreen && iosVideo?.webkitEnterFullscreen) {
+      iosVideo.webkitEnterFullscreen()
+      return
+    }
+
+    void (shell.requestFullscreen?.() ?? shell.webkitRequestFullscreen?.())
   }, [])
 
   const clearVideo = useCallback(() => {
@@ -867,12 +931,35 @@ export function ListenerConnectPanel({
 
       <audio ref={audioRef} className="hidden" playsInline preload="auto" />
 
-      <video
-        className={hasVideo ? 'mb-3 w-full rounded-2xl bg-black' : 'hidden'}
-        muted
-        playsInline
-        ref={videoRef}
-      />
+      <div
+        className={
+          hasVideo
+            ? `relative bg-black ${
+                isFullscreen
+                  ? 'flex h-full w-full items-center justify-center'
+                  : 'mb-3 overflow-hidden rounded-2xl'
+              }`
+            : 'hidden'
+        }
+        ref={videoShellRef}
+      >
+        <video
+          className={isFullscreen ? 'h-full w-full object-contain' : 'w-full'}
+          muted
+          playsInline
+          ref={videoRef}
+        />
+        <button
+          aria-label={isFullscreen ? 'Exit full screen' : 'Full screen'}
+          className="absolute right-2 top-2 inline-flex h-9 w-9 items-center justify-center rounded-2xl text-white"
+          onClick={toggleFullscreen}
+          style={{ backgroundColor: 'color-mix(in srgb, var(--us-green-dark) 72%, transparent)' }}
+          title={isFullscreen ? 'Exit full screen' : 'Full screen'}
+          type="button"
+        >
+          {isFullscreen ? <CollapseImageIcon /> : <ExpandImageIcon />}
+        </button>
+      </div>
 
       {videoEnabled ? (
         <div className="mb-3">
