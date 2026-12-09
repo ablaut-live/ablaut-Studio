@@ -90,9 +90,13 @@ export const SiteSettings: GlobalConfig = {
             {
               name: 'iosAppTestflightUrl',
               type: 'text',
+              // The name says TestFlight for historical reasons; the field
+              // holds whichever iOS install link is current. Renaming it would
+              // cost another migration for no user-visible gain.
+              label: 'iOS app install URL',
               admin: {
                 description:
-                  'TestFlight public link for the iOS app, e.g. https://testflight.apple.com/join/XXXXXXXX. Shown wherever the Android download is shown. Leave empty to hide it.',
+                  'Where iPhone users install the app. A TestFlight public link (https://testflight.apple.com/join/XXXXXXXX) while in beta, or the App Store link (https://apps.apple.com/app/idXXXXXXXXXX) once released — the wording on the site follows whichever you paste. Shown wherever the Android download is shown. Leave empty to hide it.',
               },
             },
             {

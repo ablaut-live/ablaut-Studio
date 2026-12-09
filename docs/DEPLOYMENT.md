@@ -199,10 +199,20 @@ If a reverse proxy is used, make sure it forwards `Host` and `X-Forwarded-Proto`
 The app matters on iOS because Safari stops audio when the screen turns off,
 which is exactly what a listener in a hall does with their phone.
 
-iOS builds go out through **TestFlight**. Set **iOS app TestFlight URL** under
-Settings -> Mobile app to the public link
-(`https://testflight.apple.com/join/XXXXXXXX`), and it appears everywhere the
-Android download does:
+Set **iOS app install URL** under Settings -> Mobile app and it appears
+everywhere the Android download does. Paste whichever link is current:
+
+- a TestFlight public link, `https://testflight.apple.com/join/XXXXXXXX`,
+  while the app is in beta
+- the App Store link, `https://apps.apple.com/app/idXXXXXXXXXX`, once released
+
+**The wording follows the URL.** A TestFlight link is labelled as such and warns
+that Apple's free TestFlight app is needed first; an App Store link says "Get it
+on the App Store" and drops every mention of TestFlight. So releasing on the App
+Store is a one-field change — the footer, the listener page and the printed QR
+sheets all relabel themselves, with no deploy. See `src/lib/ios-install.ts`.
+
+Either way it appears in:
 
 - the site footer, as a second entry with its own QR card
 - the listener page, under "Having trouble?"
