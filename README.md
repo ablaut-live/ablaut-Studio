@@ -6,9 +6,18 @@
 
 Self-hosted live translation and event audio management. 
 
-[ablaut-App](https://github.com/silvansan/ablaut-App) as a receiver on Android phones.
+[ablaut-App](https://github.com/ablaut-live/ablaut-App) as a receiver on Android phones.
 
 iOS app to be released soon.
+
+## ablaut repositories
+
+| Repository | What it is |
+| --- | --- |
+| **[ablaut-Studio](https://github.com/ablaut-live/ablaut-Studio)** (this repository) | The server: events, channels, listener and speaker links, QR codes |
+| [ablaut-App](https://github.com/ablaut-live/ablaut-App) | Android and iOS app for listeners and speakers |
+| [ablaut-VST3](https://github.com/ablaut-live/ablaut-VST3) | VST3 plugin for vMix: send and receive ablaut audio |
+| [ablaut-companion](https://github.com/ablaut-live/ablaut-companion) | Windows tray app: send and receive ablaut audio next to vMix, with Windows audio or ASIO |
 
 ## ablaut `[ˈap.laʊt]` uses the `[aʊ]` mark for the logo - in linguistics, ablaut is a systematic variation of vowels within the same root or affix to indicate changes in grammatical function or meaning, particularly in Indo-European languages.
 
@@ -33,7 +42,7 @@ The project is not intended to be commercially exploited in ways that take advan
 - Print all listener or all speaker QR codes as a PDF, one per page, with the Android app QR on the last listener page.
 - Turn on **Private links** for an event so its links use random codes instead of readable names, and rotate them when needed.
 - Let speakers publish microphone audio through LiveKit, and listen back on any channel of the event.
-- Let listeners connect from the browser or the [ablaut-App](https://github.com/silvansan/ablaut-App).
+- Let listeners connect from the browser or the [ablaut-App](https://github.com/ablaut-live/ablaut-App).
 - Invite people by email. They set their own password from a one-time link and can request a new one from the sign-in page.
 - Run locally, on LAN, or in the cloud from the same Compose stack.
 
@@ -104,7 +113,7 @@ QR codes use the host you opened the app with, so LAN URLs work on phones and cl
 
 Android APK downloads are published through the ablaut-App GitHub Releases page:
 
-[CHECK THE LATEST RELEASE](https://github.com/silvansan/ablaut-App/releases)
+[CHECK THE LATEST RELEASE](https://github.com/ablaut-live/ablaut-App/releases)
 
 ## Included Services
 
@@ -153,11 +162,7 @@ Do not delete these volumes during redeploys unless you intend to wipe data.
 
 ## License
 
-GNU Affero General Public License v3.0 or later (`AGPL-3.0-or-later`).
-
-See `LICENSE`.
-
-
+GNU Affero General Public License v3.0 or later (`AGPL-3.0-or-later`), the same for every ablaut repository. See [LICENSE](LICENSE).
 
 # Screenshots
 

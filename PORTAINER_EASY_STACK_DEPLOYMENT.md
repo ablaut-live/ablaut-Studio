@@ -285,7 +285,7 @@ For safer rollback, use `PORTAINER_STACK_PINNED.yml` and pin a Git tag:
 
 ```yaml
 build:
-  context: https://github.com/silvansan/ablaut-Studio.git#ablaut-v0.2.0
+  context: https://github.com/ablaut-live/ablaut-Studio.git#ablaut-v0.2.0
 ```
 
 To roll back, change the tag back to the previous known-good tag and redeploy without changing the stack name or volumes.

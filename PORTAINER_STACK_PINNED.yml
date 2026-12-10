@@ -31,7 +31,7 @@ name: ablaut-studio
 services:
   app:
     build:
-      context: https://github.com/silvansan/ablaut-Studio.git#ablaut-v0.3.2
+      context: https://github.com/ablaut-live/ablaut-Studio.git#ablaut-v0.3.2
       dockerfile: Dockerfile
     environment:
       NODE_ENV: production

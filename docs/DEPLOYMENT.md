@@ -47,7 +47,7 @@ On each startup (default), the app fetches the latest release when metadata is m
 
 ```env
 MOBILE_APP_SYNC_ON_STARTUP=true
-MOBILE_APP_GITHUB_REPO=silvansan/ablaut-App
+MOBILE_APP_GITHUB_REPO=ablaut-live/ablaut-App
 ```
 
 Manual refresh:
