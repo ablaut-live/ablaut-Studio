@@ -1,7 +1,7 @@
 import { cookies } from 'next/headers'
 import { NextResponse } from 'next/server'
 
-import { createLiveKitIdentity, createSpeakerToken, getBrowserLiveKitURL, getLiveKitBrowserUrlErrorMessage, logLiveKitBrowserUrlResolution } from '@/lib/livekit'
+import { createSpeakerToken, getBrowserLiveKitURL, getLiveKitBrowserUrlErrorMessage, logLiveKitBrowserUrlResolution, resolveSpeakerIdentity } from '@/lib/livekit'
 import { getPublicChannelContext, isSpeakerPubliclyAvailable, isSpeakerTokenAvailable } from '@/lib/public-channel'
 import { rateLimitRequest } from '@/lib/rate-limit'
 import {
@@ -78,7 +78,7 @@ export async function POST(request: Request) {
 
     const token = await createSpeakerToken(
       context.roomName,
-      parseString(body.identity) ?? createLiveKitIdentity('speaker'),
+      resolveSpeakerIdentity(parseString(body.identity)),
       context.tokenExpiry,
       parseBoolean(body.canSubscribe) ?? true,
       browserUrl,
