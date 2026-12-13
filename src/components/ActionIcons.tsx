@@ -238,7 +238,7 @@ export function ExpandImageIcon({ className = 'h-4 w-4' }: IconProps) {
   return (
     <svg aria-hidden="true" className={className} fill="none" viewBox="0 0 24 24">
       <path
-        d="M9 3H5a2 2 0 0 0-2 2v4m16-16v4a2 2 0 0 0-2 2h-4m0 12h4a2 2 0 0 0 2-2v-4M3 15v4a2 2 0 0 0 2 2h4"
+        d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"
         stroke="currentColor"
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -252,7 +252,7 @@ export function CollapseImageIcon({ className = 'h-4 w-4' }: IconProps) {
   return (
     <svg aria-hidden="true" className={className} fill="none" viewBox="0 0 24 24">
       <path
-        d="M9 9H5V5m14 4h-4V5M9 15H5v4m14-4h-4v4"
+        d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"
         stroke="currentColor"
         strokeLinecap="round"
         strokeLinejoin="round"
