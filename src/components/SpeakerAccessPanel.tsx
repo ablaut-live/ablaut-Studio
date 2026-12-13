@@ -15,6 +15,14 @@ import {
   type DynamicsSettings,
 } from '@/lib/speaker-dynamics'
 import {
+  type AudioDelay,
+  clampAudioDelay,
+  createAudioDelay,
+  loadAudioDelay,
+  MAX_AUDIO_DELAY_MS,
+  saveAudioDelay,
+} from '@/lib/speaker-av-sync'
+import {
   describeCaptureError,
   describeDeviceMatch,
   devicePresetsAvailable,
@@ -84,6 +92,8 @@ export function SpeakerAccessPanel({
   videoEnabled = false,
 }: SpeakerAccessPanelProps) {
   const dynamicsRef = useRef<DynamicsChain | null>(null)
+  const audioDelayRef = useRef<AudioDelay | null>(null)
+  const [audioDelayMs, setAudioDelayMs] = useState(0)
   const roomRef = useRef<Room | null>(null)
   const wakeLockRef = useRef<WakeLockSentinel | null>(null)
   const [dynamics, setDynamics] = useState<DynamicsSettings>(DEFAULT_DYNAMICS)
@@ -148,11 +158,25 @@ export function SpeakerAccessPanel({
   }
 
   useEffect(() => {
+    setAudioDelayMs(loadAudioDelay(eventSlug, channelSlug))
+  }, [eventSlug, channelSlug])
+
+  /** Applies at once while publishing, so it can be set by eye. */
+  function updateAudioDelay(ms: number) {
+    const next = clampAudioDelay(ms)
+    setAudioDelayMs(next)
+    audioDelayRef.current?.setDelay(next)
+    saveAudioDelay(eventSlug, channelSlug, next)
+  }
+
+  useEffect(() => {
     return () => {
       roomRef.current?.disconnect()
       roomRef.current = null
       void dynamicsRef.current?.close()
       dynamicsRef.current = null
+      void audioDelayRef.current?.close()
+      audioDelayRef.current = null
       void wakeLockRef.current?.release()
       wakeLockRef.current = null
     }
@@ -468,37 +492,49 @@ export function SpeakerAccessPanel({
 
       // Audio first, and on its own publish: if the camera fails, translation
       // must still go out.
-      if (dynamicsActive) {
-        // Open the device ourselves so the signal can be routed through the
-        // gate and compressor before it reaches the encoder. Publishing the
-        // processed track with source Microphone keeps the rest of the app
-        // working as before.
+      //
+      // The microphone is opened here, rather than by setMicrophoneEnabled,
+      // when its signal has to pass through the gate and compressor or, on a
+      // video channel, through the delay that keeps it in step with the
+      // picture. Publishing the result with source Microphone keeps the rest
+      // of the app working as before.
+      if (dynamicsActive || videoEnabled) {
         const captureStream = await navigator.mediaDevices.getUserMedia({
           audio: audioConstraints(selectedDeviceID),
         })
+        let track = captureStream.getAudioTracks()[0]
 
-        try {
-          const chain = await createDynamicsChain(captureStream.getAudioTracks()[0], dynamics)
-          dynamicsRef.current = chain
-
-          await room.localParticipant.publishTrack(
-            new LocalAudioTrack(chain.outputTrack, undefined, true),
-            { ...audioPublishOptions, source: Track.Source.Microphone },
-          )
-        } catch (chainError) {
-          // Never publish silence because the processing failed. Fall back to
-          // the plain microphone and say so.
-          console.error('Dynamics chain failed, publishing the raw microphone', chainError)
-          await dynamicsRef.current?.close()
-          dynamicsRef.current = null
-
-          await room.localParticipant.publishTrack(
-            new LocalAudioTrack(captureStream.getAudioTracks()[0], undefined, true),
-            { ...audioPublishOptions, source: Track.Source.Microphone },
-          )
-
-          setDynamicsError('Compressor and gate could not start, so the microphone is publishing unprocessed.')
+        if (dynamicsActive) {
+          try {
+            const chain = await createDynamicsChain(track, dynamics)
+            dynamicsRef.current = chain
+            track = chain.outputTrack
+          } catch (chainError) {
+            // Never publish silence because the processing failed. Fall back
+            // to the plain microphone and say so.
+            console.error('Dynamics chain failed, publishing the raw microphone', chainError)
+            await dynamicsRef.current?.close()
+            dynamicsRef.current = null
+            setDynamicsError('Compressor and gate could not start, so the microphone is publishing unprocessed.')
+          }
         }
+
+        if (videoEnabled) {
+          try {
+            const delayLine = await createAudioDelay(track, audioDelayMs)
+            audioDelayRef.current = delayLine
+            track = delayLine.outputTrack
+          } catch (delayError) {
+            // Unsynced sound beats no sound.
+            console.error('Audio delay failed, publishing without it', delayError)
+            audioDelayRef.current = null
+          }
+        }
+
+        await room.localParticipant.publishTrack(new LocalAudioTrack(track, undefined, true), {
+          ...audioPublishOptions,
+          source: Track.Source.Microphone,
+        })
       } else {
         await room.localParticipant.setMicrophoneEnabled(
           true,
@@ -565,6 +601,8 @@ export function SpeakerAccessPanel({
     roomRef.current = null
     void dynamicsRef.current?.close()
     dynamicsRef.current = null
+    void audioDelayRef.current?.close()
+    audioDelayRef.current = null
     void wakeLockRef.current?.release()
     wakeLockRef.current = null
     setDynamicsMeter(null)
@@ -642,6 +680,23 @@ export function SpeakerAccessPanel({
               </option>
             ))}
           </select>
+        </Field>
+      ) : null}
+      {videoEnabled ? (
+        <Field
+          hint="Holds the sound back so it matches the picture. Watch the listener page and raise it until lips and voice line up. Applies while publishing."
+          label={`Audio delay: ${audioDelayMs} ms`}
+        >
+          <input
+            aria-label="Audio delay in milliseconds"
+            className="w-full"
+            max={MAX_AUDIO_DELAY_MS}
+            min={0}
+            onChange={(event) => updateAudioDelay(Number(event.target.value))}
+            step={10}
+            type="range"
+            value={audioDelayMs}
+          />
         </Field>
       ) : null}
       {deviceNotices.length > 0 ? (
