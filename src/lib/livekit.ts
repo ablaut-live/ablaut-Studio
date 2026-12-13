@@ -148,6 +148,22 @@ export function createLiveKitIdentity(prefix: 'listener' | 'speaker'): string {
   return `${prefix}_${randomUUID()}`
 }
 
+/**
+ * Web pages recognise a speaker by the `speaker_` identity prefix, but clients
+ * such as the vMix plugin ask for their own identity (`vmix-…-tx`). Prefixing
+ * here keeps their audio audible to browser listeners while leaving the rest
+ * of the name readable in LiveKit.
+ */
+export function resolveSpeakerIdentity(requested: string | null | undefined): string {
+  const trimmed = requested?.trim()
+
+  if (!trimmed) {
+    return createLiveKitIdentity('speaker')
+  }
+
+  return trimmed.startsWith('speaker_') ? trimmed : `speaker_${trimmed}`
+}
+
 export async function createListenerToken(
   roomName: string,
   identity: string,
