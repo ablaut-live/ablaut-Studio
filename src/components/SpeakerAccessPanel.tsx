@@ -94,6 +94,7 @@ export function SpeakerAccessPanel({
   const dynamicsRef = useRef<DynamicsChain | null>(null)
   const audioDelayRef = useRef<AudioDelay | null>(null)
   const [audioDelayMs, setAudioDelayMs] = useState(0)
+  const microphoneRef = useRef<MediaStreamTrack | null>(null)
   const roomRef = useRef<Room | null>(null)
   const wakeLockRef = useRef<WakeLockSentinel | null>(null)
   const [dynamics, setDynamics] = useState<DynamicsSettings>(DEFAULT_DYNAMICS)
@@ -161,6 +162,20 @@ export function SpeakerAccessPanel({
     setAudioDelayMs(loadAudioDelay(eventSlug, channelSlug))
   }, [eventSlug, channelSlug])
 
+  /**
+   * Closes the processing and the microphone behind it. LiveKit only stops the
+   * track it published, which is the processed one, so without this the
+   * browser would keep the microphone open after publishing stops.
+   */
+  const releaseMicrophone = useCallback(() => {
+    void dynamicsRef.current?.close()
+    dynamicsRef.current = null
+    void audioDelayRef.current?.close()
+    audioDelayRef.current = null
+    microphoneRef.current?.stop()
+    microphoneRef.current = null
+  }, [])
+
   /** Applies at once while publishing, so it can be set by eye. */
   function updateAudioDelay(ms: number) {
     const next = clampAudioDelay(ms)
@@ -173,14 +188,11 @@ export function SpeakerAccessPanel({
     return () => {
       roomRef.current?.disconnect()
       roomRef.current = null
-      void dynamicsRef.current?.close()
-      dynamicsRef.current = null
-      void audioDelayRef.current?.close()
-      audioDelayRef.current = null
+      releaseMicrophone()
       void wakeLockRef.current?.release()
       wakeLockRef.current = null
     }
-  }, [])
+  }, [releaseMicrophone])
 
   // Meters only run while something is being processed. Ten frames a second is
   // enough to set a threshold by and costs nothing.
@@ -475,6 +487,7 @@ export function SpeakerAccessPanel({
 
     try {
       roomRef.current?.disconnect()
+      releaseMicrophone()
 
       const room = new Room({
         audioCaptureDefaults: audioConstraints(),
@@ -482,6 +495,11 @@ export function SpeakerAccessPanel({
       roomRef.current = room
 
       room.on(RoomEvent.Disconnected, () => {
+        // Not when a newer session has already taken over.
+        if (roomRef.current === room) {
+          releaseMicrophone()
+        }
+
         setPublishState('idle')
         setPublishMessage('Disconnected from the speaker channel.')
       })
@@ -503,6 +521,7 @@ export function SpeakerAccessPanel({
           audio: audioConstraints(selectedDeviceID),
         })
         let track = captureStream.getAudioTracks()[0]
+        microphoneRef.current = track
 
         if (dynamicsActive) {
           try {
@@ -579,6 +598,7 @@ export function SpeakerAccessPanel({
       const message = publishError instanceof Error ? publishError.message : null
       roomRef.current?.disconnect()
       roomRef.current = null
+      releaseMicrophone()
       setPublishState('error')
 
       const liveKitConnectionFailed =
@@ -599,10 +619,7 @@ export function SpeakerAccessPanel({
   function stopPublishing() {
     roomRef.current?.disconnect()
     roomRef.current = null
-    void dynamicsRef.current?.close()
-    dynamicsRef.current = null
-    void audioDelayRef.current?.close()
-    audioDelayRef.current = null
+    releaseMicrophone()
     void wakeLockRef.current?.release()
     wakeLockRef.current = null
     setDynamicsMeter(null)
