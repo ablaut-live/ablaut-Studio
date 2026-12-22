@@ -1,0 +1,11 @@
+# Plays a spoken loop into one channel, for example while Apple reviews the app.
+# Paste into a new Portainer stack. Stop or delete the stack to end the loop.
+name: ablaut-demo-player
+
+services:
+  player:
+    build:
+      context: https://github.com/ablaut-live/ablaut-Studio.git#demo-player:tools/demo-player
+    environment:
+      SPEAK_LINK: https://your-server/speak/event/channel
+    restart: unless-stopped
