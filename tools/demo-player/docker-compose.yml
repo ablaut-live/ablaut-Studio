@@ -4,6 +4,8 @@ name: ablaut-demo-player
 
 services:
   player:
+    # Raise the number to make Portainer rebuild after a change to the player.
+    image: ablaut-demo-player:2
     build:
       context: https://github.com/ablaut-live/ablaut-Studio.git#demo-player:tools/demo-player
     environment:
