@@ -134,43 +134,62 @@ export async function hasOrganizationManagementAccess(req: PayloadRequest): Prom
   return memberships.some((membership) => isOrganizationManagerRole(membership.roleInOrganization))
 }
 
-export async function countPendingJoinRequestsForUser(payload: Payload, user: User): Promise<number> {
-  const req = { payload, user } as PayloadRequest
-  const organizationIDs = await getManageableOrganizationIDs(req)
+/**
+ * Join requests the user may decide on, across every organization they manage. The badge, the
+ * dashboard item and the lists all use this, so a count never points at a list that hides the request.
+ */
+async function pendingJoinRequestsWhere(payload: Payload, user: User): Promise<null | Where> {
+  const organizationIDs = await getManageableOrganizationIDs({ payload, user } as PayloadRequest)
 
   if (organizationIDs !== null && organizationIDs.length === 0) {
+    return null
+  }
+
+  return {
+    and: [
+      { status: { equals: 'pending' } },
+      { requestedBy: { exists: true } },
+      ...(organizationIDs ? [{ organization: { in: organizationIDs } }] : []),
+    ],
+  }
+}
+
+export async function countPendingJoinRequestsForUser(payload: Payload, user: User): Promise<number> {
+  const where = await pendingJoinRequestsWhere(payload, user)
+
+  if (!where) {
     return 0
   }
 
-  const result = await payload.count({
-    collection: 'organization-memberships',
-    overrideAccess: true,
-    where: {
-      and: [
-        {
-          status: {
-            equals: 'pending',
-          },
-        },
-        {
-          requestedBy: {
-            exists: true,
-          },
-        },
-        ...(organizationIDs
-          ? [
-              {
-                organization: {
-                  in: organizationIDs,
-                },
-              },
-            ]
-          : []),
-      ],
-    },
-  })
+  const result = await payload.count({ collection: 'organization-memberships', overrideAccess: true, where })
 
   return result.totalDocs
+}
+
+/** Pass `organizationID` to narrow the list to one organization. */
+export async function findPendingJoinRequestsForUser(
+  payload: Payload,
+  user: User,
+  organizationID?: number,
+): Promise<OrganizationMembership[]> {
+  const where = await pendingJoinRequestsWhere(payload, user)
+
+  if (!where) {
+    return []
+  }
+
+  const result = await payload.find({
+    collection: 'organization-memberships',
+    depth: 1,
+    // Managers cannot read people outside their organization, which a requester still is. The query is
+    // already limited to organizations they manage, so they can see who is asking.
+    overrideAccess: true,
+    pagination: false,
+    sort: 'updatedAt',
+    where: organizationID ? { and: [where, { organization: { equals: organizationID } }] } : where,
+  })
+
+  return result.docs
 }
 
 export async function getMemberOrganizationIDs(

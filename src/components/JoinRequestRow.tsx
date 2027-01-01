@@ -16,6 +16,8 @@ export function JoinRequestRow({ membership, returnPath, subtitle }: JoinRequest
   const organization =
     typeof membership.organization === 'object' && membership.organization ? membership.organization : null
   const organizationId = organization?.id ?? (typeof membership.organization === 'number' ? membership.organization : '')
+  const email = typeof membership.user === 'object' ? membership.user?.email : null
+  const context = subtitle ?? organization?.name ?? 'Organization'
   const rejectFormId = `reject-membership-${membership.id}`
 
   const hidden = (
@@ -51,7 +53,7 @@ export function JoinRequestRow({ membership, returnPath, subtitle }: JoinRequest
           </form>
         </>
       }
-      lead={<RowTitle subtitle={subtitle ?? organization?.name ?? 'Organization'} title={userLabel(membership.user)} />}
+      lead={<RowTitle subtitle={email ? `${email} · ${context}` : context} title={userLabel(membership.user)} />}
     />
   )
 }

@@ -5,7 +5,11 @@ import { requireAppUser } from '@/lib/app-auth'
 import { getScopedOrganizationId } from '@/lib/org-context'
 import { getManageableOrganizations } from '@/lib/organization-data'
 import { hasPlatformRole } from '@/lib/organization-user-utils'
-import { hasOrganizationManagementAccess, hasPlatformWideOrganizationAccess } from '@/lib/organizations'
+import {
+  findPendingJoinRequestsForUser,
+  hasOrganizationManagementAccess,
+  hasPlatformWideOrganizationAccess,
+} from '@/lib/organizations'
 import { getGloballyUnassignedUserIDs } from '@/lib/user-hub-access'
 import type { Organization, OrganizationMembership, User } from '@/payload-types'
 
@@ -231,49 +235,10 @@ export async function getUsersHubData(): Promise<UsersHubData> {
   }
 }
 
+/** Every request the user may decide on, also for organizations other than the one in the URL. */
 export async function getPendingJoinRequestsForHub() {
   const currentUser = await requireAppUser()
   const payload = await getPayload({ config: configPromise })
 
-  if (!(await hasOrganizationManagementAccess({ payload, user: currentUser } as never))) {
-    return []
-  }
-
-  const organizations = await getManageableOrganizations()
-  const organizationIDs = organizations.map((organization) => organization.id)
-
-  if (organizationIDs.length === 0) {
-    return []
-  }
-
-  const memberships = await payload.find({
-    collection: 'organization-memberships',
-    depth: 1,
-    limit: 200,
-    overrideAccess: false,
-    pagination: false,
-    sort: 'updatedAt',
-    user: currentUser,
-    where: {
-      and: [
-        {
-          organization: {
-            in: organizationIDs,
-          },
-        },
-        {
-          status: {
-            equals: 'pending',
-          },
-        },
-        {
-          requestedBy: {
-            exists: true,
-          },
-        },
-      ],
-    },
-  })
-
-  return memberships.docs
+  return findPendingJoinRequestsForUser(payload, currentUser)
 }
