@@ -1,9 +1,9 @@
 'use client'
 
 import { Room, RoomEvent, Track, type RemoteParticipant, type RemoteTrack, type RemoteTrackPublication } from 'livekit-client'
-import { FormEvent, useCallback, useEffect, useRef, useState } from 'react'
+import { FormEvent, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 
-import { AppleIcon, CollapseImageIcon, ExpandImageIcon } from '@/components/ActionIcons'
+import { AppleIcon, CollapseImageIcon, ExpandImageIcon, FillBrowserIcon } from '@/components/ActionIcons'
 import { AudioEffectToggle } from '@/components/AudioEffectToggle'
 import { iosInstallCopy } from '@/lib/ios-install'
 import { CompatibilityAudioPlayer, unlockBrowserAudioPlayback } from '@/components/CompatibilityAudioPlayer'
@@ -73,6 +73,32 @@ function resolveCompatibilityUrl(fallbackUrl?: string | null): string | null {
   return fallbackUrl?.trim() || null
 }
 
+type VideoSizeButtonProps = {
+  icon: ReactNode
+  label: string
+  onClick: () => void
+  showLabel: boolean
+}
+
+/** Sits on top of the picture, so the text goes once the picture is the whole view. */
+function VideoSizeButton({ icon, label, onClick, showLabel }: VideoSizeButtonProps) {
+  return (
+    <button
+      aria-label={label}
+      className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-2xl text-xs font-medium text-white ${
+        showLabel ? 'px-2.5' : 'w-9'
+      }`}
+      onClick={onClick}
+      style={{ backgroundColor: 'color-mix(in srgb, var(--us-green-dark) 72%, transparent)' }}
+      title={label}
+      type="button"
+    >
+      {icon}
+      {showLabel ? <span>{label}</span> : null}
+    </button>
+  )
+}
+
 export function ListenerConnectPanel({
   channelName,
   channelSlug,
@@ -95,6 +121,7 @@ export function ListenerConnectPanel({
   const videoRef = useRef<HTMLVideoElement>(null)
   const videoShellRef = useRef<HTMLDivElement>(null)
   const [isFullscreen, setIsFullscreen] = useState(false)
+  const [isFullBrowser, setIsFullBrowser] = useState(false)
   const attachedVideoRef = useRef<RemoteTrack | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [state, setState] = useState<ConnectionState>('idle')
@@ -108,6 +135,10 @@ export function ListenerConnectPanel({
   const [needsAudioUnlock, setNeedsAudioUnlock] = useState(false)
   const [hasAudioElement, setHasAudioElement] = useState(false)
   const [hasVideo, setHasVideo] = useState(false)
+  // Full browser survives a camera dropout: the page comes back while there is
+  // no picture, and the video fills the browser again when the camera returns.
+  const fillsBrowser = isFullBrowser && hasVideo
+  const isExpanded = isFullscreen || fillsBrowser
   // Starts true so the server-rendered markup matches the first client render;
   // the stored choice is read in an effect below.
   const [showVideo, setShowVideo] = useState(true)
@@ -221,6 +252,31 @@ export function ListenerConnectPanel({
 
     void (shell.requestFullscreen?.() ?? shell.webkitRequestFullscreen?.())
   }, [])
+
+  useEffect(() => {
+    if (!fillsBrowser) {
+      return
+    }
+
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+
+    const leaveOnEscape = (event: KeyboardEvent) => {
+      const doc = document as FullscreenCapableDocument
+
+      // In full screen, Escape only leaves full screen, back to full browser.
+      if (event.key === 'Escape' && !(doc.fullscreenElement ?? doc.webkitFullscreenElement)) {
+        setIsFullBrowser(false)
+      }
+    }
+
+    window.addEventListener('keydown', leaveOnEscape)
+
+    return () => {
+      document.body.style.overflow = previousOverflow
+      window.removeEventListener('keydown', leaveOnEscape)
+    }
+  }, [fillsBrowser])
 
   const clearVideo = useCallback(() => {
     attachedVideoRef.current?.detach()
@@ -935,31 +991,40 @@ export function ListenerConnectPanel({
       <div
         className={
           hasVideo
-            ? `relative bg-black ${
-                isFullscreen
-                  ? 'flex h-full w-full items-center justify-center'
-                  : 'mb-3 overflow-hidden rounded-2xl'
+            ? `bg-black ${
+                isExpanded
+                  ? `flex items-center justify-center ${
+                      // Above the app's own bars, which a signed-in listener also has.
+                      fillsBrowser ? 'fixed inset-0 z-[10050]' : 'relative h-full w-full'
+                    }`
+                  : 'relative mb-3 overflow-hidden rounded-2xl'
               }`
             : 'hidden'
         }
         ref={videoShellRef}
       >
         <video
-          className={isFullscreen ? 'h-full w-full object-contain' : 'w-full'}
+          className={isExpanded ? 'h-full w-full object-contain' : 'w-full'}
           muted
           playsInline
           ref={videoRef}
         />
-        <button
-          aria-label={isFullscreen ? 'Exit full screen' : 'Full screen'}
-          className="absolute right-2 top-2 inline-flex h-9 w-9 items-center justify-center rounded-2xl text-white"
-          onClick={toggleFullscreen}
-          style={{ backgroundColor: 'color-mix(in srgb, var(--us-green-dark) 72%, transparent)' }}
-          title={isFullscreen ? 'Exit full screen' : 'Full screen'}
-          type="button"
-        >
-          {isFullscreen ? <CollapseImageIcon /> : <ExpandImageIcon />}
-        </button>
+        <div className="absolute right-2 top-2 flex gap-2">
+          {isFullscreen ? null : (
+            <VideoSizeButton
+              icon={fillsBrowser ? <CollapseImageIcon /> : <FillBrowserIcon />}
+              label={fillsBrowser ? 'Exit full browser' : 'Full browser'}
+              onClick={() => setIsFullBrowser((current) => !current)}
+              showLabel={!isExpanded}
+            />
+          )}
+          <VideoSizeButton
+            icon={isFullscreen ? <CollapseImageIcon /> : <ExpandImageIcon />}
+            label={isFullscreen ? 'Exit full screen' : 'Full screen'}
+            onClick={toggleFullscreen}
+            showLabel={!isExpanded}
+          />
+        </div>
       </div>
 
       {videoEnabled ? (
