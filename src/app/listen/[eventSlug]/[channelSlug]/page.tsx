@@ -45,7 +45,8 @@ export default async function ListenPage({ params }: PageProps) {
     <Layout hideHeader requireAuth={false} title="Listen">
       <section className="mx-auto max-w-2xl">
         <div className="us-panel us-hero-glow relative overflow-hidden px-6 py-8 text-center md:px-8">
-          <div className="relative z-10">
+          {/* No z-index here: it would trap the full-browser video underneath the footer. */}
+          <div>
             <span className={`us-chip ${listenerAvailable ? 'us-chip-blue' : 'us-chip-warning'}`}>
               {listenerAvailable ? 'Public listener route' : 'Listener route unavailable'}
             </span>

@@ -116,7 +116,7 @@ The camera track is the expensive part of the stream — roughly an order of mag
 
 | Receiver | Behaviour |
 | --- | --- |
-| Listener page | Shows the video, with a **Show video** switch to turn it off. On by default. |
+| Listener page | Shows the video, with a **Show video** switch to turn it off. On by default. **Full browser** fills the browser window; **Full screen** takes the whole display. |
 | Speaker page monitor | Always shows it; this is the translator's own feed. |
 | Mobile app | Shows it while the app is in the foreground, and drops it when the screen goes off. |
 
