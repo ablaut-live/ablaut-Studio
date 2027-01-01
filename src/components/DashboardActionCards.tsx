@@ -47,7 +47,7 @@ export function DashboardActionCards({ actionItems, canManageUsers }: DashboardA
 
   if (canManageUsers && actionItems.pendingJoinRequestCount > 0) {
     items.push({
-      href: '/users?status=pending',
+      href: '/users',
       icon: 'person',
       key: 'join-requests',
       label: plural(actionItems.pendingJoinRequestCount, 'join request', 'join requests'),

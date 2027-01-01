@@ -5,7 +5,7 @@ import { requireAppUser } from '@/lib/app-auth'
 import { getDashboardEventsForOrganization } from '@/lib/dashboard-data'
 import { getManageableOrganizations } from '@/lib/organization-data'
 import { eventTitle, userID } from '@/lib/organization-user-utils'
-import { getVisibleUserIDsForRequest } from '@/lib/organizations'
+import { findPendingJoinRequestsForUser, getVisibleUserIDsForRequest } from '@/lib/organizations'
 import type { EventAssignment, Organization, OrganizationMembership, User } from '@/payload-types'
 
 export type OrganizationUsersData = {
@@ -26,7 +26,7 @@ export async function getOrganizationUsersData(organizationId: number): Promise<
   const currentUser = await requireAppUser()
   const payload = await getPayload({ config: configPromise })
 
-  const [memberships, assignableEvents, manageableOrganizations] = await Promise.all([
+  const [memberships, assignableEvents, manageableOrganizations, pendingRequests] = await Promise.all([
     payload.find({
       collection: 'organization-memberships',
       depth: 1,
@@ -42,13 +42,11 @@ export async function getOrganizationUsersData(organizationId: number): Promise<
     }),
     getDashboardEventsForOrganization(organizationId, 500),
     getManageableOrganizations(),
+    findPendingJoinRequestsForUser(payload, currentUser, organizationId),
   ])
 
   const pendingInvites = memberships.docs.filter(
     (membership) => membership.status === 'pending' && membership.invitedBy && !membership.requestedBy,
-  )
-  const pendingRequests = memberships.docs.filter(
-    (membership) => membership.status === 'pending' && membership.requestedBy,
   )
   const activeMemberships = memberships.docs.filter((membership) => membership.status === 'active')
   const visibleUserIDs = [
