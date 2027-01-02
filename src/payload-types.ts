@@ -368,7 +368,24 @@ export interface Channel {
   listenerPageEnabled?: boolean | null;
   speakerPageEnabled?: boolean | null;
   listenerTokenMode?: ('public' | 'password' | 'private') | null;
+  /**
+   * Public mode only: no password on this channel, even when the event asks for one.
+   */
+  listenerPasswordExempt?: boolean | null;
+  /**
+   * Password mode only: use the password of this channel instead of the event password.
+   */
+  listenerOwnPasswordEnabled?: boolean | null;
+  /**
+   * Enter a new channel-level listener password. Only a secure hash is stored.
+   */
+  listenerPassword?: string | null;
+  listenerPasswordHash?: string | null;
   speakerPasswordEnabled?: boolean | null;
+  /**
+   * No speaker password on this channel, even when the event asks for one.
+   */
+  speakerPasswordExempt?: boolean | null;
   /**
    * Enter a new channel-level speaker password. Only a secure hash is stored.
    */
@@ -690,7 +707,12 @@ export interface ChannelsSelect<T extends boolean = true> {
   listenerPageEnabled?: T;
   speakerPageEnabled?: T;
   listenerTokenMode?: T;
+  listenerPasswordExempt?: T;
+  listenerOwnPasswordEnabled?: T;
+  listenerPassword?: T;
+  listenerPasswordHash?: T;
   speakerPasswordEnabled?: T;
+  speakerPasswordExempt?: T;
   speakerPassword?: T;
   speakerPasswordHash?: T;
   createdBy?: T;
@@ -792,7 +814,7 @@ export interface SiteSetting {
    */
   mobileAppEnabled?: boolean | null;
   /**
-   * TestFlight public link for the iOS app, e.g. https://testflight.apple.com/join/XXXXXXXX. Shown wherever the Android download is shown. Leave empty to hide it.
+   * Where iPhone users install the app. A TestFlight public link (https://testflight.apple.com/join/XXXXXXXX) while in beta, or the App Store link (https://apps.apple.com/app/idXXXXXXXXXX) once released — the wording on the site follows whichever you paste. Shown wherever the Android download is shown. Leave empty to hide it.
    */
   iosAppTestflightUrl?: string | null;
   /**

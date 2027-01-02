@@ -22,7 +22,7 @@ import {
 } from '@/lib/branded-qrcode-labels'
 import { resolveChannelStreamInfo } from '@/lib/streaming/resolve-channel-stream'
 import { updateChannelSummaryAction } from '@/app/events/[eventSlug]/channels/actions'
-import { eventListenerPasswordConfigured } from '@/lib/listener-password'
+import { eventPasswordsFor } from '@/lib/channel-access'
 
 type PageProps = {
   params: Promise<{ eventSlug: string; channelSlug: string }>
@@ -105,7 +105,7 @@ export default async function ChannelDetailPage({ params, searchParams }: PagePr
     notFound()
   }
 
-  const listenerPasswordReady = eventListenerPasswordConfigured(eventRecord)
+  const eventPasswords = eventPasswordsFor(eventRecord)
   const settings = await payload.findGlobal({
     slug: 'site-settings',
     overrideAccess: true,
@@ -216,7 +216,7 @@ export default async function ChannelDetailPage({ params, searchParams }: PagePr
         <ChannelAdvancedSettings
           channel={channelSettings}
           defaultOpen={settingsQuery === 'open'}
-          eventListenerPasswordConfigured={listenerPasswordReady}
+          eventPasswords={eventPasswords}
           eventSlug={eventSlug}
         />
       </section>

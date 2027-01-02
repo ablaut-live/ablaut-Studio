@@ -115,7 +115,7 @@ export function EventForm({
           <div>
             <SwitchField
               defaultChecked={event?.listenerPasswordEnabled ?? false}
-              hint="Used by channels set to password mode."
+              hint="For every channel, unless a channel has its own setting."
               label="Listener password"
               name="listenerPasswordEnabled"
             />
@@ -132,7 +132,7 @@ export function EventForm({
           <div>
             <SwitchField
               defaultChecked={event?.speakerPasswordEnabled ?? false}
-              hint="Unless a channel sets its own."
+              hint="For every channel, unless a channel has its own setting."
               label="Speaker password"
               name="speakerPasswordEnabled"
             />

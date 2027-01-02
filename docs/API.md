@@ -204,6 +204,7 @@ Rules:
 - Channel listener page must be enabled.
 - **Public** channels: no session required.
 - **Password** channels: valid `listenerSessionToken` (from `POST /api/listener/verify-password`) or matching session cookie.
+- An `eventListenerSessionToken` only opens channels that use the event password, never one with its own password.
 - **Private** channels: token denied until a future release.
 - Token can subscribe only.
 - Token cannot publish.
@@ -293,7 +294,8 @@ Success:
 }
 ```
 
-- Password is stored at **event** level (shared by all password-mode channels on that event).
+- Each channel uses the event password, no password, or a password of its own (see *Channel passwords* below). Send the one that belongs to the channel.
+- A session ends after `expiresIn`, or as soon as that password is changed, added or removed in Studio.
 - Web clients also receive an HTTP-only cookie.
 - Mobile clients must store `listenerSessionToken` and send it to `POST /api/livekit/listener-token`.
 - `expiresIn` is seconds until the session should be refreshed.
@@ -303,6 +305,22 @@ Errors:
 - `400` when password is required but missing.
 - `401` when password is wrong.
 - `404` when listener channel is not available.
+
+## Channel Passwords
+
+Listener and speaker passwords are set per channel, independently of each other:
+
+| Choice in Studio | Listeners | Speakers |
+|---|---|---|
+| Same as event (default) | Event password if the event asks for one | Event password if the event asks for one |
+| No password | Open, even when the event asks for one | Open, even when the event asks for one |
+| Own password | The channel's own password | The channel's own password |
+| Event password | Always the event password | not offered |
+| Closed | Nobody can listen | not offered |
+
+Public responses give the answer for the channel: read `access.listenerPasswordRequired`, and either `speakerPasswordEnabled` flag. In the event directory, `listenerTokenMode` is `password` for every channel that asks for one.
+
+The event directory itself asks for the event password (`access.listenerPasswordRequired`) only when that password opens every listed channel. Otherwise the list is shown and each channel asks by itself.
 
 ## Speaker Password Endpoint
 

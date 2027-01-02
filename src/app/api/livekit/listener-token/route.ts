@@ -7,7 +7,7 @@ import {
   getEventListenerSessionCookieName,
   getListenerSessionCookieName,
   listenerPasswordRequired,
-  resolveListenerSessionToken,
+  hasListenerSession as contextHasListenerSession,
 } from '@/lib/listener-password'
 import {
   canIssueListenerTokenForSpeakerCrossMonitor,
@@ -66,24 +66,32 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Channel not found' }, { status: 404 })
     }
 
+    const publishContext =
+      speakerPublishChannelSlug === channelSlug
+        ? context
+        : await getPublicChannelContext(eventSlug, speakerPublishChannelSlug)
     const cookieStore = await cookies()
     const listenerSessionCookie = cookieStore.get(getListenerSessionCookieName(eventSlug, channelSlug))?.value
     const eventListenerSessionCookie = cookieStore.get(getEventListenerSessionCookieName(eventSlug))?.value
     const speakerSessionCookie = cookieStore.get(getSpeakerSessionCookieName(eventSlug, speakerPublishChannelSlug))?.value
-    const hasSpeakerSession = verifySpeakerSessionToken(eventSlug, speakerPublishChannelSlug, speakerSessionCookie)
-    const hasListenerSession = Boolean(
-      resolveListenerSessionToken(eventSlug, channelSlug, {
-        bodyToken: parseString(body.listenerSessionToken),
-        cookieToken: listenerSessionCookie,
-        eventScopeToken: eventListenerSessionCookie || parseString(body.eventListenerSessionToken),
-        headerToken: request.headers.get(LISTENER_SESSION_HEADER),
-      }),
-    )
+    const hasSpeakerSession =
+      publishContext !== null &&
+      verifySpeakerSessionToken(publishContext, eventSlug, speakerPublishChannelSlug, speakerSessionCookie)
+    const hasListenerSession = contextHasListenerSession(context, eventSlug, channelSlug, {
+      channel: [
+        request.headers.get(LISTENER_SESSION_HEADER),
+        parseString(body.listenerSessionToken),
+        listenerSessionCookie,
+      ],
+      event: [eventListenerSessionCookie, parseString(body.eventListenerSessionToken)],
+    })
     const passwordRequired = listenerPasswordRequired(context)
     const sameChannelSpeakerMonitor =
       channelSlug === speakerPublishChannelSlug &&
       canIssueListenerTokenForSpeakerMonitor(context, hasSpeakerSession)
-    const crossChannelSpeakerMonitor = canIssueListenerTokenForSpeakerCrossMonitor(context, hasSpeakerSession)
+    const crossChannelSpeakerMonitor =
+      publishContext !== null &&
+      canIssueListenerTokenForSpeakerCrossMonitor(context, publishContext, hasSpeakerSession)
     const canIssueToken =
       isListenerTokenAvailable(context) ||
       (isListenerPubliclyAvailable(context) && passwordRequired && hasListenerSession) ||

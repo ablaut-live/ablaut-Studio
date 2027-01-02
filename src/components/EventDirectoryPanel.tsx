@@ -4,6 +4,7 @@ import Link from '@/components/OrgLink'
 import { useRouter } from 'next/navigation'
 import { FormEvent, useState } from 'react'
 
+import { LockIcon } from '@/components/ActionIcons'
 import { ListGroupRow } from '@/components/ListGroupRow'
 import { assignGroupTints } from '@/lib/list-group-tints'
 
@@ -18,6 +19,7 @@ export function EventDirectoryAccess({
   hasEventListenerSession: initialHasEventListenerSession,
   listenerPasswordRequired,
 }: EventDirectoryAccessProps) {
+  const router = useRouter()
   const [password, setPassword] = useState('')
   const [passwordError, setPasswordError] = useState<string | null>(null)
   const [passwordLoading, setPasswordLoading] = useState(false)
@@ -48,6 +50,8 @@ export function EventDirectoryAccess({
     }
 
     setHasAccess(true)
+    // The list below is rendered by the server, which can now see the session.
+    router.refresh()
   }
 
   if (!listenerPasswordRequired || hasAccess) {
@@ -91,11 +95,18 @@ type EventDirectoryChannelListProps = {
     name: string
     slug: string
   }>
+  /** The event password already opened this list, so its channels do not ask again. */
+  eventPasswordEntered?: boolean
   eventSlug: string
   hasAccess: boolean
 }
 
-export function EventDirectoryChannelList({ channels, eventSlug, hasAccess }: EventDirectoryChannelListProps) {
+export function EventDirectoryChannelList({
+  channels,
+  eventPasswordEntered = false,
+  eventSlug,
+  hasAccess,
+}: EventDirectoryChannelListProps) {
   const router = useRouter()
   const sortedChannels = [...channels].sort((a, b) => a.name.localeCompare(b.name))
   const [selectedSlug, setSelectedSlug] = useState(sortedChannels[0]?.slug ?? '')
@@ -169,7 +180,15 @@ export function EventDirectoryChannelList({ channels, eventSlug, hasAccess }: Ev
                 </p>
               ) : null}
             </div>
-            <span className="us-chip us-chip-blue">Listen</span>
+            <span className="flex flex-wrap items-center gap-2">
+              {channel.listenerTokenMode === 'password' && !eventPasswordEntered ? (
+                <span className="us-chip us-chip-muted inline-flex items-center gap-1">
+                  <LockIcon className="h-3 w-3" />
+                  Password
+                </span>
+              ) : null}
+              <span className="us-chip us-chip-blue">Listen</span>
+            </span>
           </ListGroupRow>
         </li>
       ))}

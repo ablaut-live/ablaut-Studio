@@ -8,11 +8,11 @@ import {
   getListenerSessionCookieName,
   listenerPasswordRequired,
   listenerSessionMaxAgeSeconds,
+  listenerUsesEventPassword,
   verifyContextListenerPassword,
 } from '@/lib/listener-password'
 import {
   buildPublicEventDirectoryResponse,
-  eventDirectoryPasswordRequired,
   getPublicChannelContext,
   getPublicEventBySlug,
   isListenerPubliclyAvailable,
@@ -44,9 +44,7 @@ async function readBody(request: Request): Promise<VerifyListenerPasswordBody> {
   }
 }
 
-function channelSessionPayload(eventSlug: string, channelSlug: string, required: boolean) {
-  const listenerSessionToken = createListenerSessionToken(eventSlug, channelSlug)
-
+function channelSessionPayload(listenerSessionToken: string, required: boolean) {
   return {
     expiresIn: listenerSessionMaxAgeSeconds,
     listenerSessionToken,
@@ -56,9 +54,7 @@ function channelSessionPayload(eventSlug: string, channelSlug: string, required:
   }
 }
 
-function eventSessionPayload(eventSlug: string, required: boolean) {
-  const listenerSessionToken = createEventListenerSessionToken(eventSlug)
-
+function eventSessionPayload(listenerSessionToken: string, required: boolean) {
   return {
     expiresIn: listenerSessionMaxAgeSeconds,
     listenerSessionToken,
@@ -66,6 +62,18 @@ function eventSessionPayload(eventSlug: string, required: boolean) {
     required,
     scope: 'event' as const,
   }
+}
+
+function setSessionCookie(response: NextResponse, name: string, value: string) {
+  response.cookies.set({
+    httpOnly: true,
+    maxAge: listenerSessionMaxAgeSeconds,
+    name,
+    path: '/',
+    sameSite: 'lax',
+    secure: shouldUseSecureCookies(),
+    value,
+  })
 }
 
 export async function POST(request: Request) {
@@ -91,16 +99,15 @@ export async function POST(request: Request) {
     const publicBaseUrl = await getRequestBaseUrl()
     const eventDirectory = await buildPublicEventDirectoryResponse(eventSlug, publicBaseUrl)
 
-    if (!eventDirectory) {
+    const event = eventDirectory ? await getPublicEventBySlug(eventSlug) : null
+
+    if (!eventDirectory || !event) {
       return NextResponse.json({ error: 'Event listener directory not found' }, { status: 404 })
     }
 
-    const required = eventDirectoryPasswordRequired({
-      listenerPasswordEnabled: eventDirectory.event.listenerPasswordEnabled,
-    })
-
-    if (!required) {
-      return NextResponse.json(eventSessionPayload(eventSlug, false))
+    // No event-wide token here: some channels may still ask for a password of their own or the event's.
+    if (!eventDirectory.access.listenerPasswordRequired) {
+      return NextResponse.json(eventSessionPayload('', false))
     }
 
     const password = parseString(body.password)
@@ -109,23 +116,15 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Listener password is required' }, { status: 400 })
     }
 
-    const event = await getPublicEventBySlug(eventSlug)
-    const directoryVerified = event ? await verifySpeakerPassword(password, event.listenerPasswordHash) : false
+    const directoryVerified = await verifySpeakerPassword(password, event.listenerPasswordHash)
 
     if (!directoryVerified) {
       return NextResponse.json({ error: 'Invalid listener password' }, { status: 401 })
     }
 
-    const response = NextResponse.json(eventSessionPayload(eventSlug, true))
-    response.cookies.set({
-      httpOnly: true,
-      maxAge: listenerSessionMaxAgeSeconds,
-      name: getEventListenerSessionCookieName(eventSlug),
-      path: '/',
-      sameSite: 'lax',
-      secure: shouldUseSecureCookies(),
-      value: createEventListenerSessionToken(eventSlug),
-    })
+    const sessionToken = createEventListenerSessionToken(event, eventSlug)
+    const response = NextResponse.json(eventSessionPayload(sessionToken, true))
+    setSessionCookie(response, getEventListenerSessionCookieName(eventSlug), sessionToken)
 
     return response
   }
@@ -140,10 +139,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Listener channel not found' }, { status: 404 })
   }
 
-  const required = listenerPasswordRequired(context)
+  const sessionToken = createListenerSessionToken(context, eventSlug, channelSlug)
 
-  if (!required) {
-    return NextResponse.json(channelSessionPayload(eventSlug, channelSlug, false))
+  if (!listenerPasswordRequired(context)) {
+    return NextResponse.json(channelSessionPayload(sessionToken, false))
   }
 
   const password = parseString(body.password)
@@ -158,16 +157,17 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Invalid listener password' }, { status: 401 })
   }
 
-  const response = NextResponse.json(channelSessionPayload(eventSlug, channelSlug, true))
-  response.cookies.set({
-    httpOnly: true,
-    maxAge: listenerSessionMaxAgeSeconds,
-    name: getListenerSessionCookieName(eventSlug, channelSlug),
-    path: '/',
-    sameSite: 'lax',
-    secure: shouldUseSecureCookies(),
-    value: createListenerSessionToken(eventSlug, channelSlug),
-  })
+  const response = NextResponse.json(channelSessionPayload(sessionToken, true))
+  setSessionCookie(response, getListenerSessionCookieName(eventSlug, channelSlug), sessionToken)
+
+  // The event password opens every other channel that uses it, so it is asked for once.
+  if (listenerUsesEventPassword(context)) {
+    setSessionCookie(
+      response,
+      getEventListenerSessionCookieName(eventSlug),
+      createEventListenerSessionToken(context.event, eventSlug),
+    )
+  }
 
   return response
 }

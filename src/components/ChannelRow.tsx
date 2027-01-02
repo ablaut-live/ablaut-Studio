@@ -6,7 +6,8 @@ import { deleteChannelAction } from '@/app/events/[eventSlug]/channels/actions'
 import { ChannelDrawer } from '@/components/ChannelDrawer'
 import { Chip, DeleteIconButton, EditIconButton, ListRow, OpenIconButton, RowTitle } from '@/components/ListKit'
 import { RouteActionCluster } from '@/components/RouteActionCluster'
-import { channelEnabledChip } from '@/lib/active-status'
+import { channelAccessChips, channelEnabledChip } from '@/lib/active-status'
+import type { EventPasswords } from '@/lib/channel-access'
 import type { Channel } from '@/payload-types'
 
 export type ChannelRoute = {
@@ -23,7 +24,7 @@ type ChannelRowProps = {
   channelId: number
   description?: string | null
   enabled?: boolean | null
-  eventListenerPasswordConfigured?: boolean
+  eventPasswords: EventPasswords
   eventSlug: string
   listenerRoute?: ChannelRoute
   name: string
@@ -37,7 +38,7 @@ export function ChannelRow({
   channelId,
   description,
   enabled,
-  eventListenerPasswordConfigured = false,
+  eventPasswords,
   eventSlug,
   listenerRoute,
   name,
@@ -96,9 +97,18 @@ export function ChannelRow({
           </>
         }
         chips={
-          <Chip className={statusChip.className} dot>
-            {statusChip.label}
-          </Chip>
+          <>
+            {channel
+              ? channelAccessChips(channel, eventPasswords).map((chip) => (
+                  <Chip className={chip.className} key={chip.label}>
+                    {chip.label}
+                  </Chip>
+                ))
+              : null}
+            <Chip className={statusChip.className} dot>
+              {statusChip.label}
+            </Chip>
+          </>
         }
         href={canEdit ? undefined : href}
         lead={<RowTitle subtitle={description} title={name} />}
@@ -107,7 +117,7 @@ export function ChannelRow({
       {channel ? (
         <ChannelDrawer
           channel={channel}
-          eventListenerPasswordConfigured={eventListenerPasswordConfigured}
+          eventPasswords={eventPasswords}
           eventSlug={eventSlug}
           onClose={() => setEditing(false)}
           open={editing}

@@ -60,7 +60,7 @@ export async function POST(request: Request) {
   const speakerCookies = await cookies()
   const sessionCookie = speakerCookies.get(getSpeakerSessionCookieName(eventSlug, channelSlug))?.value
   const hasSpeakerSession =
-    speakerPasswordRequired(context) && verifySpeakerSessionToken(eventSlug, channelSlug, sessionCookie)
+    speakerPasswordRequired(context) && verifySpeakerSessionToken(context, eventSlug, channelSlug, sessionCookie)
   const canIssueToken =
     isSpeakerTokenAvailable(context) || (isSpeakerPubliclyAvailable(context) && hasSpeakerSession)
 

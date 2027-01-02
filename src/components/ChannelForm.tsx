@@ -1,6 +1,7 @@
 import { AudioEffectToggle } from '@/components/AudioEffectToggle'
+import { ChannelPasswordFields } from '@/components/ChannelPasswordFields'
 import { Field, FormSection, SwitchField } from '@/components/FormFields'
-import { ListenerAccessFields } from '@/components/ListenerAccessFields'
+import { getListenerAccess, getSpeakerAccess, type EventPasswords } from '@/lib/channel-access'
 import type { Channel } from '@/payload-types'
 
 type ChannelFormProps = {
@@ -9,7 +10,7 @@ type ChannelFormProps = {
   /** `none` drops the panel border/padding, for use inside a drawer. */
   chrome?: 'none' | 'panel'
   embedded?: boolean
-  eventListenerPasswordConfigured?: boolean
+  eventPasswords: EventPasswords
   eventSlug: string
   submitLabel: string
   variant?: 'advanced' | 'full'
@@ -20,7 +21,7 @@ export function ChannelForm({
   channel,
   chrome = 'panel',
   embedded = false,
-  eventListenerPasswordConfigured = false,
+  eventPasswords,
   eventSlug,
   submitLabel,
   variant = 'full',
@@ -32,31 +33,6 @@ export function ChannelForm({
 
   const expertOptions = (
     <>
-      <ListenerAccessFields
-        defaultMode={channel?.listenerTokenMode ?? 'public'}
-        eventListenerPasswordConfigured={eventListenerPasswordConfigured}
-        eventSlug={eventSlug}
-      />
-
-      <div>
-        <p className="us-subheading pb-1">Speaker access</p>
-        <SwitchField
-          defaultChecked={channel?.speakerPasswordEnabled ?? false}
-          hint="Overrides the event speaker password."
-          label="Speaker password"
-          name="speakerPasswordEnabled"
-        />
-        <Field label="New speaker password">
-          <input
-            autoComplete="new-password"
-            className="us-input"
-            name="speakerPassword"
-            placeholder={channel?.speakerPasswordHash ? 'Leave blank to keep the current one' : 'Set a password'}
-            type="password"
-          />
-        </Field>
-      </div>
-
       <Field label="Icecast fallback URL">
         <input className="us-input" defaultValue={channel?.icecastFallbackUrl ?? ''} name="icecastFallbackUrl" />
       </Field>
@@ -145,6 +121,15 @@ export function ChannelForm({
         <SwitchField defaultChecked={channel?.listenerPageEnabled ?? true} label="Listener page" name="listenerPageEnabled" />
         <SwitchField defaultChecked={channel?.speakerPageEnabled ?? true} label="Speaker page" name="speakerPageEnabled" />
       </div>
+
+      <ChannelPasswordFields
+        eventPasswords={eventPasswords}
+        eventSlug={eventSlug}
+        listenerAccess={channel ? getListenerAccess(channel) : 'event'}
+        listenerPasswordSet={Boolean(channel?.listenerPasswordHash)}
+        speakerAccess={channel ? getSpeakerAccess(channel) : 'event'}
+        speakerPasswordSet={Boolean(channel?.speakerPasswordHash)}
+      />
 
       <FormSection title="Expert options">{expertOptions}</FormSection>
 

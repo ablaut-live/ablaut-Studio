@@ -24,7 +24,9 @@ Current security posture for ablaut.
 - Listener LiveKit token grants can subscribe but cannot publish.
 - Speaker LiveKit token grants can publish audio.
 - Speaker passwords are hashed.
+- Listener and speaker passwords can be set per channel; only hashes are stored.
 - Speaker password success uses an HTTP-only session cookie.
+- Password sessions are tied to the role, the channel and the current password, so changing a password ends them. Audio already playing is not cut off.
 - Production `PAYLOAD_SECRET` must be at least 32 characters.
 - Role-based access is enforced through Payload collection/global access functions and app server actions.
 - Config export does not include user password hashes, SMTP secrets, API secrets, or LiveKit secrets.
