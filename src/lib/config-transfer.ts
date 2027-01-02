@@ -52,7 +52,10 @@ type ExportedChannel = Pick<
   | 'icecastFallbackUrl'
   | 'languageCode'
   | 'languageLabel'
+  | 'listenerOwnPasswordEnabled'
   | 'listenerPageEnabled'
+  | 'listenerPasswordExempt'
+  | 'listenerPasswordHash'
   | 'listenerTokenMode'
   | 'livekitRoomName'
   | 'name'
@@ -61,6 +64,7 @@ type ExportedChannel = Pick<
   | 'sortOrder'
   | 'speakerPageEnabled'
   | 'speakerPasswordEnabled'
+  | 'speakerPasswordExempt'
   | 'speakerPasswordHash'
   | 'webrtcEnabled'
 > & {
@@ -190,7 +194,10 @@ function channelConfig(channel: Channel): ExportedChannel {
     icecastFallbackUrl: channel.icecastFallbackUrl,
     languageCode: channel.languageCode,
     languageLabel: channel.languageLabel,
+    listenerOwnPasswordEnabled: channel.listenerOwnPasswordEnabled,
     listenerPageEnabled: channel.listenerPageEnabled,
+    listenerPasswordExempt: channel.listenerPasswordExempt,
+    listenerPasswordHash: channel.listenerPasswordHash,
     listenerTokenMode: channel.listenerTokenMode,
     livekitRoomName: channel.livekitRoomName,
     name: channel.name,
@@ -199,6 +206,7 @@ function channelConfig(channel: Channel): ExportedChannel {
     sortOrder: channel.sortOrder,
     speakerPageEnabled: channel.speakerPageEnabled,
     speakerPasswordEnabled: channel.speakerPasswordEnabled,
+    speakerPasswordExempt: channel.speakerPasswordExempt,
     speakerPasswordHash: channel.speakerPasswordHash,
     webrtcEnabled: channel.webrtcEnabled,
   }

@@ -6,7 +6,7 @@ import { EventDirectoryAccess, EventDirectoryChannelList } from '@/components/Ev
 import { Layout } from '@/components/Layout'
 import { getEventListenerSessionCookieName, verifyEventListenerSessionToken } from '@/lib/listener-password'
 import { getRequestBaseUrl } from '@/lib/links'
-import { buildPublicEventDirectoryResponse } from '@/lib/public-channel'
+import { buildPublicEventDirectoryResponse, getPublicEventBySlug } from '@/lib/public-channel'
 
 type PageProps = {
   params: Promise<{ eventSlug: string }>
@@ -27,13 +27,15 @@ export default async function EventListenDirectoryPage({ params }: PageProps) {
   const publicBaseUrl = await getRequestBaseUrl()
   const directory = await buildPublicEventDirectoryResponse(eventSlug, publicBaseUrl)
 
-  if (!directory) {
+  const event = directory ? await getPublicEventBySlug(eventSlug) : null
+
+  if (!directory || !event) {
     notFound()
   }
 
   const cookieStore = await cookies()
   const eventListenerSession = cookieStore.get(getEventListenerSessionCookieName(eventSlug))?.value
-  const hasEventListenerSession = verifyEventListenerSessionToken(eventSlug, eventListenerSession)
+  const hasEventListenerSession = verifyEventListenerSessionToken(event, eventSlug, eventListenerSession)
   const hasAccess = !directory.access.listenerPasswordRequired || hasEventListenerSession
 
   return (
@@ -55,7 +57,12 @@ export default async function EventListenDirectoryPage({ params }: PageProps) {
               listenerPasswordRequired={directory.access.listenerPasswordRequired}
             />
 
-            <EventDirectoryChannelList channels={directory.channels} eventSlug={eventSlug} hasAccess={hasAccess} />
+            <EventDirectoryChannelList
+              channels={directory.channels}
+              eventPasswordEntered={directory.access.listenerPasswordRequired && hasEventListenerSession}
+              eventSlug={eventSlug}
+              hasAccess={hasAccess}
+            />
           </div>
         </div>
       </section>

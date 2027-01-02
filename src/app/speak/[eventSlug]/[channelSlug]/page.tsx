@@ -48,7 +48,7 @@ export default async function SpeakPage({ params }: PageProps) {
   const speakerCookies = await cookies()
   const sessionCookie = speakerCookies.get(getSpeakerSessionCookieName(eventSlug, channelSlug))?.value
   const hasSpeakerSession =
-    !passwordRequired || verifySpeakerSessionToken(eventSlug, channelSlug, sessionCookie)
+    !passwordRequired || verifySpeakerSessionToken(context, eventSlug, channelSlug, sessionCookie)
   const eventTitle = context.event.title
   const channelDisplayName = context.channel.name
   const publicBaseUrl = await getRequestBaseUrl()

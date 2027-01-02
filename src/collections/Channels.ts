@@ -228,9 +228,48 @@ export const Channels: CollectionConfig = {
               ],
             },
             {
+              name: 'listenerPasswordExempt',
+              type: 'checkbox',
+              defaultValue: false,
+              admin: {
+                description: 'Public mode only: no password on this channel, even when the event asks for one.',
+              },
+            },
+            {
+              name: 'listenerOwnPasswordEnabled',
+              type: 'checkbox',
+              defaultValue: false,
+              admin: {
+                description: 'Password mode only: use the password of this channel instead of the event password.',
+              },
+            },
+            {
+              name: 'listenerPassword',
+              type: 'text',
+              virtual: true,
+              admin: {
+                description: 'Enter a new channel-level listener password. Only a secure hash is stored.',
+              },
+            },
+            {
+              name: 'listenerPasswordHash',
+              type: 'text',
+              admin: {
+                hidden: true,
+              },
+            },
+            {
               name: 'speakerPasswordEnabled',
               type: 'checkbox',
               defaultValue: false,
+            },
+            {
+              name: 'speakerPasswordExempt',
+              type: 'checkbox',
+              defaultValue: false,
+              admin: {
+                description: 'No speaker password on this channel, even when the event asks for one.',
+              },
             },
             {
               name: 'speakerPassword',
@@ -300,6 +339,12 @@ export const Channels: CollectionConfig = {
         if (!nextData.publicId && !originalDoc?.publicId) {
           nextData.publicId = generatePublicId()
         }
+
+        if (typeof nextData.listenerPassword === 'string' && nextData.listenerPassword.trim().length > 0) {
+          nextData.listenerPasswordHash = await hashSpeakerPassword(nextData.listenerPassword.trim())
+        }
+
+        delete nextData.listenerPassword
 
         if (typeof nextData.speakerPassword === 'string' && nextData.speakerPassword.trim().length > 0) {
           nextData.speakerPasswordHash = await hashSpeakerPassword(nextData.speakerPassword)

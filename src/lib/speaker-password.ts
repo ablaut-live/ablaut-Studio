@@ -1,6 +1,7 @@
 import { createHash, createHmac, randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto'
 import { promisify } from 'node:util'
 
+import { passwordRuleKey, resolveSpeakerRule } from '@/lib/channel-access'
 import type { PublicChannelContext } from '@/lib/public-channel'
 
 const scrypt = promisify(scryptCallback)
@@ -38,7 +39,7 @@ export function getSpeakerSessionCookieName(eventSlug: string, channelSlug: stri
 }
 
 export function speakerPasswordRequired(context: PublicChannelContext): boolean {
-  return context.event.speakerPasswordEnabled === true || context.channel.speakerPasswordEnabled === true
+  return resolveSpeakerRule(context.event, context.channel).required
 }
 
 export async function hashSpeakerPassword(password: string): Promise<string> {
@@ -65,26 +66,30 @@ export async function verifySpeakerPassword(password: string, hash: string | nul
 }
 
 export async function verifyContextSpeakerPassword(context: PublicChannelContext, password: string): Promise<boolean> {
-  if (context.channel.speakerPasswordEnabled === true) {
-    return verifySpeakerPassword(password, context.channel.speakerPasswordHash)
-  }
+  const rule = resolveSpeakerRule(context.event, context.channel)
 
-  if (context.event.speakerPasswordEnabled === true) {
-    return verifySpeakerPassword(password, context.event.speakerPasswordHash)
-  }
-
-  return true
+  return rule.required ? verifySpeakerPassword(password, rule.hash) : true
 }
 
-export function createSpeakerSessionToken(eventSlug: string, channelSlug: string): string {
+export type PasswordSessionScope = {
+  channelSlug: string
+  eventSlug: string
+  /** From `passwordRuleKey`: a session ends when its password is changed, added or removed. */
+  passwordKey: string
+  role: 'listener' | 'speaker'
+}
+
+function signSession(scope: PasswordSessionScope, expiresAt: number): string {
+  return sign(JSON.stringify([scope.role, scope.eventSlug, scope.channelSlug, scope.passwordKey, expiresAt]))
+}
+
+export function createPasswordSessionToken(scope: PasswordSessionScope): string {
   const expiresAt = Math.floor(Date.now() / 1000) + SESSION_MAX_AGE_SECONDS
-  const payload = `${eventSlug}:${channelSlug}:${expiresAt}`
-  const signature = sign(payload)
 
-  return `${expiresAt}.${signature}`
+  return `${expiresAt}.${signSession(scope, expiresAt)}`
 }
 
-export function verifySpeakerSessionToken(eventSlug: string, channelSlug: string, token: string | undefined): boolean {
+export function verifyPasswordSessionToken(scope: PasswordSessionScope, token: string | null | undefined): boolean {
   if (!token) {
     return false
   }
@@ -96,7 +101,33 @@ export function verifySpeakerSessionToken(eventSlug: string, channelSlug: string
     return false
   }
 
-  return safeEqual(sign(`${eventSlug}:${channelSlug}:${expiresAt}`), signature)
+  return safeEqual(signSession(scope, expiresAt), signature)
+}
+
+function speakerSessionScope(context: PublicChannelContext, eventSlug: string, channelSlug: string): PasswordSessionScope {
+  return {
+    channelSlug,
+    eventSlug,
+    passwordKey: passwordRuleKey(resolveSpeakerRule(context.event, context.channel)),
+    role: 'speaker',
+  }
+}
+
+export function createSpeakerSessionToken(
+  context: PublicChannelContext,
+  eventSlug: string,
+  channelSlug: string,
+): string {
+  return createPasswordSessionToken(speakerSessionScope(context, eventSlug, channelSlug))
+}
+
+export function verifySpeakerSessionToken(
+  context: PublicChannelContext,
+  eventSlug: string,
+  channelSlug: string,
+  token: string | undefined,
+): boolean {
+  return verifyPasswordSessionToken(speakerSessionScope(context, eventSlug, channelSlug), token)
 }
 
 export const speakerSessionMaxAgeSeconds = SESSION_MAX_AGE_SECONDS

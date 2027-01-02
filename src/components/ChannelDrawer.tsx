@@ -9,19 +9,20 @@ import {
 import { useActionFeedback } from '@/components/AppToastProvider'
 import { ChannelForm } from '@/components/ChannelForm'
 import { Drawer } from '@/components/Drawer'
+import type { EventPasswords } from '@/lib/channel-access'
 import type { Channel } from '@/payload-types'
 
 type ChannelDrawerProps = {
   /** Present when editing; absent when adding. */
   channel?: Channel
-  eventListenerPasswordConfigured: boolean
+  eventPasswords: EventPasswords
   eventSlug: string
   onClose: () => void
   open: boolean
 }
 
 /** Add or edit a channel without leaving the event. Saving closes the drawer and refreshes the list. */
-export function ChannelDrawer({ channel, eventListenerPasswordConfigured, eventSlug, onClose, open }: ChannelDrawerProps) {
+export function ChannelDrawer({ channel, eventPasswords, eventSlug, onClose, open }: ChannelDrawerProps) {
   const { formAction, pending, state } = useActionFeedback(
     channel ? updateChannelFeedbackAction : createChannelFeedbackAction,
   )
@@ -50,7 +51,7 @@ export function ChannelDrawer({ channel, eventListenerPasswordConfigured, eventS
           channel={channel}
           chrome="none"
           embedded
-          eventListenerPasswordConfigured={eventListenerPasswordConfigured}
+          eventPasswords={eventPasswords}
           eventSlug={eventSlug}
           submitLabel={pending ? 'Saving...' : channel ? 'Save channel' : 'Add channel'}
         />
@@ -61,11 +62,11 @@ export function ChannelDrawer({ channel, eventListenerPasswordConfigured, eventS
 
 type AddChannelButtonProps = {
   defaultOpen?: boolean
-  eventListenerPasswordConfigured: boolean
+  eventPasswords: EventPasswords
   eventSlug: string
 }
 
-export function AddChannelButton({ defaultOpen = false, eventListenerPasswordConfigured, eventSlug }: AddChannelButtonProps) {
+export function AddChannelButton({ defaultOpen = false, eventPasswords, eventSlug }: AddChannelButtonProps) {
   const [open, setOpen] = useState(defaultOpen)
 
   return (
@@ -74,7 +75,7 @@ export function AddChannelButton({ defaultOpen = false, eventListenerPasswordCon
         Add channel
       </button>
       <ChannelDrawer
-        eventListenerPasswordConfigured={eventListenerPasswordConfigured}
+        eventPasswords={eventPasswords}
         eventSlug={eventSlug}
         onClose={() => setOpen(false)}
         open={open}

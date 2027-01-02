@@ -73,7 +73,7 @@ export async function POST(request: Request) {
     path: '/',
     sameSite: 'lax',
     secure: shouldUseSecureCookies(),
-    value: createSpeakerSessionToken(eventSlug, channelSlug),
+    value: createSpeakerSessionToken(context, eventSlug, channelSlug),
   })
 
   return response

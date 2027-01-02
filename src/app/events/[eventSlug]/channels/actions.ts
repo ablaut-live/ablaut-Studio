@@ -13,7 +13,13 @@ import {
   type ActionFeedback,
 } from '@/lib/action-feedback'
 import { APP_NOTICES } from '@/lib/app-notices'
-import type { User } from '@/payload-types'
+import {
+  isListenerAccess,
+  isSpeakerAccess,
+  listenerAccessFields,
+  speakerAccessFields,
+} from '@/lib/channel-access'
+import type { Channel, User } from '@/payload-types'
 import { redirectInOrg } from '@/lib/org-redirect'
 
 function stringValue(formData: FormData, key: string): string | undefined {
@@ -34,10 +40,33 @@ function audioQualityValue(formData: FormData) {
   }
 }
 
-function tokenModeValue(formData: FormData): 'password' | 'private' | 'public' {
-  const value = stringValue(formData, 'listenerTokenMode')
+/**
+ * The password choices of the channel form. Anything missing or unknown leaves the stored setting alone,
+ * and a channel cannot switch to its own password without having one.
+ */
+function accessValues(
+  formData: FormData,
+  existing?: Pick<Channel, 'listenerPasswordHash' | 'speakerPasswordHash'>,
+) {
+  const listenerAccess = formData.get('listenerAccess')
+  const speakerAccess = formData.get('speakerAccess')
+  const listenerPassword = listenerAccess === 'own' ? stringValue(formData, 'listenerPassword') : undefined
+  const speakerPassword = speakerAccess === 'own' ? stringValue(formData, 'speakerPassword') : undefined
 
-  return value === 'password' || value === 'private' ? value : 'public'
+  if (listenerAccess === 'own' && !listenerPassword && !existing?.listenerPasswordHash) {
+    throw new Error('Enter a listener password for this channel, or choose another listener option.')
+  }
+
+  if (speakerAccess === 'own' && !speakerPassword && !existing?.speakerPasswordHash) {
+    throw new Error('Enter a speaker password for this channel, or choose another speaker option.')
+  }
+
+  return {
+    ...(isListenerAccess(listenerAccess) ? listenerAccessFields(listenerAccess) : {}),
+    ...(isSpeakerAccess(speakerAccess) ? speakerAccessFields(speakerAccess) : {}),
+    listenerPassword,
+    speakerPassword,
+  }
 }
 
 export async function canManageChannels(payload: Payload, user: User, eventID: number | string) {
@@ -91,11 +120,9 @@ async function createChannelRecord(formData: FormData) {
       event: eventID,
       icecastFallbackUrl: stringValue(formData, 'icecastFallbackUrl'),
       listenerPageEnabled: booleanValue(formData, 'listenerPageEnabled'),
-      listenerTokenMode: tokenModeValue(formData),
       slug: resolveChannelSlugForCreate(name),
       speakerPageEnabled: booleanValue(formData, 'speakerPageEnabled'),
-      speakerPassword: stringValue(formData, 'speakerPassword'),
-      speakerPasswordEnabled: booleanValue(formData, 'speakerPasswordEnabled'),
+      ...accessValues(formData),
       sortOrder: Number(stringValue(formData, 'sortOrder') ?? 0),
       webrtcEnabled: booleanValue(formData, 'webrtcEnabled'),
       videoEnabled: booleanValue(formData, 'videoEnabled'),
@@ -166,11 +193,9 @@ async function updateChannelRecord(formData: FormData) {
       enabled: booleanValue(formData, 'enabled'),
       icecastFallbackUrl: stringValue(formData, 'icecastFallbackUrl'),
       listenerPageEnabled: booleanValue(formData, 'listenerPageEnabled'),
-      listenerTokenMode: tokenModeValue(formData),
       slug: resolveChannelSlugForUpdate(stringValue(formData, 'slug'), existingChannel.slug),
       speakerPageEnabled: booleanValue(formData, 'speakerPageEnabled'),
-      speakerPassword: stringValue(formData, 'speakerPassword'),
-      speakerPasswordEnabled: booleanValue(formData, 'speakerPasswordEnabled'),
+      ...accessValues(formData, existingChannel),
       sortOrder: Number(stringValue(formData, 'sortOrder') ?? 0),
       webrtcEnabled: booleanValue(formData, 'webrtcEnabled'),
       videoEnabled: booleanValue(formData, 'videoEnabled'),
@@ -308,11 +333,9 @@ export async function updateChannelSettingsAction(
         enabled: booleanValue(formData, 'enabled'),
         icecastFallbackUrl: stringValue(formData, 'icecastFallbackUrl'),
         listenerPageEnabled: booleanValue(formData, 'listenerPageEnabled'),
-        listenerTokenMode: tokenModeValue(formData),
         slug: resolveChannelSlugForUpdate(stringValue(formData, 'slug'), existingChannel.slug),
         speakerPageEnabled: booleanValue(formData, 'speakerPageEnabled'),
-        speakerPassword: stringValue(formData, 'speakerPassword'),
-        speakerPasswordEnabled: booleanValue(formData, 'speakerPasswordEnabled'),
+        ...accessValues(formData, existingChannel),
         sortOrder: Number(stringValue(formData, 'sortOrder') ?? 0),
         webrtcEnabled: booleanValue(formData, 'webrtcEnabled'),
         videoEnabled: booleanValue(formData, 'videoEnabled'),

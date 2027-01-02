@@ -48,7 +48,7 @@ type ListenerConnectPanelProps = {
   fallbackUrl?: string | null
   hasListenerSession?: boolean
   iosTestflightUrl?: null | string
-  listenerPasswordEnabled?: boolean | null
+  listenerPasswordRequired?: boolean
   listenerTokenMode?: 'public' | 'password' | 'private' | null
   videoEnabled?: boolean | null
   webrtcEnabled?: boolean | null
@@ -61,13 +61,6 @@ type ListenerTokenResponse = {
 
 type ConnectionState = 'idle' | 'connecting' | 'connected' | 'unavailable' | 'error'
 type ActiveTransport = 'compatibility' | 'webrtc' | null
-
-function passwordRequired(
-  listenerPasswordEnabled?: boolean | null,
-  listenerTokenMode?: 'public' | 'password' | 'private' | null,
-): boolean {
-  return listenerPasswordEnabled === true || listenerTokenMode === 'password'
-}
 
 function resolveCompatibilityUrl(fallbackUrl?: string | null): string | null {
   return fallbackUrl?.trim() || null
@@ -106,7 +99,7 @@ export function ListenerConnectPanel({
   eventTitle,
   fallbackUrl,
   hasListenerSession: initialHasListenerSession = false,
-  listenerPasswordEnabled,
+  listenerPasswordRequired: needsPassword = false,
   iosTestflightUrl,
   listenerTokenMode,
   videoEnabled,
@@ -128,7 +121,6 @@ export function ListenerConnectPanel({
   const [password, setPassword] = useState('')
   const [passwordError, setPasswordError] = useState<string | null>(null)
   const [passwordLoading, setPasswordLoading] = useState(false)
-  const needsPassword = passwordRequired(listenerPasswordEnabled, listenerTokenMode)
   const [hasAccess, setHasAccess] = useState(!needsPassword || initialHasListenerSession)
   const compatibilityUrl = resolveCompatibilityUrl(fallbackUrl)
   const [activeTransport, setActiveTransport] = useState<ActiveTransport>(null)
@@ -918,7 +910,7 @@ export function ListenerConnectPanel({
     return (
       <div className="mt-6">
         <p className="text-sm leading-6" style={{ color: 'var(--us-muted)' }}>
-          This channel requires the event listener password before you can connect.
+          Enter the listener password to hear this channel.
         </p>
         <form className="mt-4 space-y-3" onSubmit={submitPassword}>
           <label className="block text-sm font-medium" style={{ color: 'var(--us-text)' }}>

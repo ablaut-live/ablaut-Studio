@@ -1,6 +1,7 @@
 import configPromise from '@payload-config'
 import { getPayload } from 'payload'
 
+import { effectiveListenerTokenMode, getListenerAccess, resolveListenerRule, resolveSpeakerRule } from '@/lib/channel-access'
 import { getListenerAccessInfo } from '@/lib/listener-password'
 import { resolvePublicLanguageFields } from '@/lib/channel-identity'
 import { getBrowserLiveKitURL } from '@/lib/livekit'
@@ -188,6 +189,9 @@ export function toPublicChannelResponse(
   const publicLanguage = resolvePublicLanguageFields(channel)
   const requestBaseUrl = request ? getRequestBaseUrlFromRequest(request) : null
   const streamInfo = resolveChannelStreamInfo({ channel })
+  const listenerTokenMode = effectiveListenerTokenMode(event, channel)
+  // Installed apps ask for a speaker password when either flag is on, so both carry the answer for this channel.
+  const speakerPasswordRequired = resolveSpeakerRule(event, channel).required
 
   return {
     access: getListenerAccessInfo(context),
@@ -198,11 +202,11 @@ export function toPublicChannelResponse(
       languageCode: publicLanguage.languageCode,
       languageLabel: publicLanguage.languageLabel,
       listenerPageEnabled: channel.listenerPageEnabled,
-      listenerTokenMode: channel.listenerTokenMode,
+      listenerTokenMode,
       name: channel.name,
       slug: effectiveChannelSegment(event, channel),
       speakerPageEnabled: channel.speakerPageEnabled,
-      speakerPasswordEnabled: channel.speakerPasswordEnabled,
+      speakerPasswordEnabled: speakerPasswordRequired,
       transportStatus: streamInfo.transportStatus,
       webrtcEnabled: channel.webrtcEnabled,
     },
@@ -211,7 +215,7 @@ export function toPublicChannelResponse(
       listenerPasswordEnabled: event.listenerPasswordEnabled,
       publicListenerEnabled: event.publicListenerEnabled,
       slug: effectiveEventSegment(event),
-      speakerPasswordEnabled: event.speakerPasswordEnabled,
+      speakerPasswordEnabled: speakerPasswordRequired,
       status: event.status,
       title: event.title,
     },
@@ -241,9 +245,8 @@ export function isListenerPubliclyAvailable(context: PublicChannelContext): bool
 export function isListenerTokenAvailable(context: PublicChannelContext): boolean {
   return (
     isListenerPubliclyAvailable(context) &&
-    context.event.listenerPasswordEnabled !== true &&
-    context.channel.listenerTokenMode !== 'password' &&
-    context.channel.listenerTokenMode !== 'private'
+    getListenerAccess(context.channel) !== 'closed' &&
+    !resolveListenerRule(context.event, context.channel).required
   )
 }
 
@@ -258,8 +261,7 @@ export function isSpeakerPubliclyAvailable(context: PublicChannelContext): boole
 export function isSpeakerTokenAvailable(context: PublicChannelContext): boolean {
   return (
     isSpeakerPubliclyAvailable(context) &&
-    context.event.speakerPasswordEnabled !== true &&
-    context.channel.speakerPasswordEnabled !== true
+    !resolveSpeakerRule(context.event, context.channel).required
   )
 }
 
@@ -275,9 +277,13 @@ export function canIssueListenerTokenForSpeakerMonitor(
   )
 }
 
-/** Speaker with a session on another channel in the same event can monitor other enabled channels. */
+/**
+ * Speaker with a session on another channel in the same event can monitor other enabled channels.
+ * A speaker page without a password proves nothing, so it does not open channels that ask listeners for one.
+ */
 export function canIssueListenerTokenForSpeakerCrossMonitor(
   context: PublicChannelContext,
+  publishContext: PublicChannelContext,
   hasSpeakerSessionOnPublishChannel: boolean,
 ): boolean {
   return (
@@ -285,6 +291,9 @@ export function canIssueListenerTokenForSpeakerCrossMonitor(
     context.channel.enabled !== false &&
     context.channel.listenerTokenMode !== 'private' &&
     context.channel.webrtcEnabled !== false &&
+    isSpeakerPubliclyAvailable(publishContext) &&
+    (!resolveListenerRule(context.event, context.channel).required ||
+      resolveSpeakerRule(publishContext.event, publishContext.channel).required) &&
     hasSpeakerSessionOnPublishChannel
   )
 }
@@ -359,10 +368,18 @@ export function isDirectoryChannel(channel: Channel): boolean {
   )
 }
 
+/**
+ * The channel list itself asks for the event password only when that password opens every channel on it.
+ * As soon as one channel is open or has its own password, the list is shown and each channel asks by itself.
+ */
 export function eventDirectoryPasswordRequired(
-  event: Pick<Event, 'listenerPasswordEnabled'>,
+  event: Pick<Event, 'listenerPasswordEnabled' | 'listenerPasswordHash'>,
+  directoryChannels: Channel[],
 ): boolean {
-  return event.listenerPasswordEnabled === true
+  return (
+    event.listenerPasswordEnabled === true &&
+    directoryChannels.every((channel) => resolveListenerRule(event, channel).source === 'event')
+  )
 }
 
 export async function buildPublicEventDirectoryResponse(
@@ -385,8 +402,8 @@ export async function buildPublicEventDirectoryResponse(
     return null
   }
 
-  const channels = await getEnabledChannelsForEvent(event.id)
-  const passwordRequired = eventDirectoryPasswordRequired(event)
+  const channels = (await getEnabledChannelsForEvent(event.id)).filter(isDirectoryChannel)
+  const passwordRequired = eventDirectoryPasswordRequired(event, channels)
   const passwordConfigured = Boolean(event.listenerPasswordHash)
 
   return {
@@ -396,7 +413,7 @@ export async function buildPublicEventDirectoryResponse(
       listenerPasswordRequired: passwordRequired,
       verifyPasswordEndpoint: '/api/listener/verify-password',
     },
-    channels: channels.filter(isDirectoryChannel).map((channel) => {
+    channels: channels.map((channel) => {
       const publicLanguage = resolvePublicLanguageFields(channel)
       const channelSegment = effectiveChannelSegment(event, channel)
 
@@ -404,7 +421,7 @@ export async function buildPublicEventDirectoryResponse(
         description: channel.description,
         languageCode: publicLanguage.languageCode,
         languageLabel: publicLanguage.languageLabel,
-        listenerTokenMode: channel.listenerTokenMode,
+        listenerTokenMode: effectiveListenerTokenMode(event, channel),
         listenerUrl: getListenerUrl(effectiveEventSegment(event), channelSegment, baseUrl),
         name: channel.name,
         slug: channelSegment,
@@ -447,7 +464,7 @@ export async function getMonitorableChannelsForEvent(
         enabled: channel.enabled !== false,
         languageCode: publicLanguage.languageCode,
         languageLabel: publicLanguage.languageLabel,
-        listenerTokenMode: channel.listenerTokenMode,
+        listenerTokenMode: effectiveListenerTokenMode(event, channel),
         listenerUrl: getListenerUrl(eventSegment, segment),
         name: channel.name,
         slug: segment,

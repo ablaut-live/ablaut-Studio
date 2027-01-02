@@ -32,7 +32,7 @@ Public API:
 GET /api/public/listen/:eventSlug
 ```
 
-Event-wide listener password (optional): `POST /api/listener/verify-password` with `{ "directory": true, "eventSlug", "password" }`. Pass returned `listenerSessionToken` as `eventListenerSessionToken` when requesting channel tokens.
+Event-wide listener password (only when the directory's `access.listenerPasswordRequired` is true): `POST /api/listener/verify-password` with `{ "directory": true, "eventSlug", "password" }`. Pass returned `listenerSessionToken` as `eventListenerSessionToken` when requesting channel tokens.
 
 ## Stable Speaker Links
 
@@ -70,7 +70,7 @@ These return only public event/channel fields. They must not return:
 After fetching public listener metadata, read the `access` object:
 
 - `listenerPasswordRequired` — show password UI before connecting.
-- `listenerPasswordMissing` — event misconfigured; show error (password mode but no event password).
+- `listenerPasswordMissing` — the channel needs a password but none is set; show error.
 - `listenerUnavailable` — `private` mode; not supported on mobile yet.
 
 Flow:

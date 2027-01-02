@@ -2,19 +2,20 @@ import { updateChannelSettingsAction } from '@/app/events/[eventSlug]/channels/a
 import { ChannelForm } from '@/components/ChannelForm'
 import { ActionFeedbackForm } from '@/components/ActionFeedbackForm'
 import { CollapsiblePanel } from '@/components/CollapsiblePanel'
+import type { EventPasswords } from '@/lib/channel-access'
 import type { Channel } from '@/payload-types'
 
 type ChannelAdvancedSettingsProps = {
   channel: Channel
   defaultOpen?: boolean
-  eventListenerPasswordConfigured: boolean
+  eventPasswords: EventPasswords
   eventSlug: string
 }
 
 export function ChannelAdvancedSettings({
   channel,
   defaultOpen = false,
-  eventListenerPasswordConfigured,
+  eventPasswords,
   eventSlug,
 }: ChannelAdvancedSettingsProps) {
   return (
@@ -27,7 +28,7 @@ export function ChannelAdvancedSettings({
         <ChannelForm
           channel={channel}
           embedded
-          eventListenerPasswordConfigured={eventListenerPasswordConfigured}
+          eventPasswords={eventPasswords}
           eventSlug={eventSlug}
           submitLabel="Save settings"
           variant="advanced"

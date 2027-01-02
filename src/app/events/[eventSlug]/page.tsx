@@ -11,7 +11,7 @@ import { ListBody, ListEmpty, ListPanel } from '@/components/ListKit'
 import { getDashboardChannels, getDashboardEvent } from '@/lib/dashboard-data'
 import { getEventSharePayload } from '@/lib/event-share'
 import { loadEventWorkspace } from '@/lib/event-workspace'
-import { eventListenerPasswordConfigured } from '@/lib/listener-password'
+import { eventPasswordsFor } from '@/lib/channel-access'
 import { getListenerUrl, getRequestBaseUrl, getSpeakerUrl } from '@/lib/links'
 import { effectiveChannelSegment, effectiveEventSegment } from '@/lib/private-links'
 import { recordEventAccess } from '@/lib/recent-events'
@@ -33,9 +33,15 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   }
 }
 
-/** The browser gets the record to edit, never the stored speaker password hash. */
+/** The browser gets the record to edit, never the stored password hashes. */
 function withoutSecrets(channel: Channel): Channel {
-  return { ...channel, speakerPassword: null, speakerPasswordHash: channel.speakerPasswordHash ? 'set' : null }
+  return {
+    ...channel,
+    listenerPassword: null,
+    listenerPasswordHash: channel.listenerPasswordHash ? 'set' : null,
+    speakerPassword: null,
+    speakerPasswordHash: channel.speakerPasswordHash ? 'set' : null,
+  }
 }
 
 export default async function EventChannelsTab({ params, searchParams }: PageProps) {
@@ -69,7 +75,7 @@ export default async function EventChannelsTab({ params, searchParams }: PagePro
     getEventSharePayload(eventSlug),
   ])
   const recordsByID = new Map(channelRecords.docs.map((channel) => [channel.id, withoutSecrets(channel)]))
-  const passwordConfigured = eventListenerPasswordConfigured(fullEvent)
+  const eventPasswords = eventPasswordsFor(fullEvent)
   const qrItems = share?.items ?? []
   const qrFor = (channelSlug: string, kind: 'listener' | 'speaker') =>
     qrItems.find((item) => item.channelSlug === channelSlug && item.kind === kind)
@@ -113,7 +119,7 @@ export default async function EventChannelsTab({ params, searchParams }: PagePro
               {canManageChannelsUser ? (
                 <AddChannelButton
                   defaultOpen={addChannel === '1'}
-                  eventListenerPasswordConfigured={passwordConfigured}
+                  eventPasswords={eventPasswords}
                   eventSlug={eventSlug}
                 />
               ) : null}
@@ -131,7 +137,7 @@ export default async function EventChannelsTab({ params, searchParams }: PagePro
                   channelId={item.channel.id}
                   description={item.channel.description}
                   enabled={item.channel.enabled}
-                  eventListenerPasswordConfigured={passwordConfigured}
+                  eventPasswords={eventPasswords}
                   eventSlug={eventSlug}
                   key={item.channel.slug}
                   listenerRoute={{

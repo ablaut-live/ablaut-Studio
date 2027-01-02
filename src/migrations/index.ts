@@ -20,6 +20,7 @@ import * as migration_20261206_120000_channel_video_enabled from './20261206_120
 import * as migration_20261207_120000_remove_hls from './20261207_120000_remove_hls';
 import * as migration_20261208_120000_ios_app_source_url from './20261208_120000_ios_app_source_url';
 import * as migration_20261208_210000_ios_testflight_url from './20261208_210000_ios_testflight_url';
+import * as migration_20270102_120000_channel_passwords from './20270102_120000_channel_passwords';
 
 export const migrations = [
   {
@@ -131,5 +132,10 @@ export const migrations = [
     up: migration_20261208_210000_ios_testflight_url.up,
     down: migration_20261208_210000_ios_testflight_url.down,
     name: '20261208_210000_ios_testflight_url'
+  },
+  {
+    up: migration_20270102_120000_channel_passwords.up,
+    down: migration_20270102_120000_channel_passwords.down,
+    name: '20270102_120000_channel_passwords'
   },
 ];

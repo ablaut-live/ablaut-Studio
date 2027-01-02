@@ -2,6 +2,7 @@ import configPromise from '@payload-config'
 import { NextResponse } from 'next/server'
 import { getPayload } from 'payload'
 
+import { effectiveListenerTokenMode } from '@/lib/channel-access'
 import { resolvePublicLanguageFields } from '@/lib/channel-identity'
 import { effectiveChannelSegment, effectiveEventSegment } from '@/lib/private-links'
 import { getPublicEventBySlug } from '@/lib/public-channel'
@@ -52,7 +53,7 @@ export async function GET(_request: Request, { params }: RouteContext) {
         languageCode: publicLanguage.languageCode,
         languageLabel: publicLanguage.languageLabel,
         listenerPageEnabled: channel.listenerPageEnabled,
-        listenerTokenMode: channel.listenerTokenMode,
+        listenerTokenMode: effectiveListenerTokenMode(event, channel),
         name: channel.name,
         slug: effectiveChannelSegment(event, channel),
         speakerPageEnabled: channel.speakerPageEnabled,

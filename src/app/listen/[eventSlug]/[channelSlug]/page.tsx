@@ -4,7 +4,12 @@ import { notFound } from 'next/navigation'
 
 import { Layout } from '@/components/Layout'
 import { ListenerConnectPanel } from '@/components/ListenerConnectPanel'
-import { getListenerSessionCookieName, verifyListenerSessionToken } from '@/lib/listener-password'
+import {
+  getEventListenerSessionCookieName,
+  getListenerSessionCookieName,
+  hasListenerSession as contextHasListenerSession,
+  listenerPasswordRequired,
+} from '@/lib/listener-password'
 import { formatEventChannelTitle } from '@/lib/branding'
 import { iosTestflightUrlFromSettings } from '@/lib/mobile-app-release'
 import { getPublicChannelContext, isListenerPubliclyAvailable } from '@/lib/public-channel'
@@ -37,8 +42,10 @@ export default async function ListenPage({ params }: PageProps) {
   const eventTitle = context.event.title
   const channelName = context.channel.name
   const cookieStore = await cookies()
-  const listenerSession = cookieStore.get(getListenerSessionCookieName(eventSlug, channelSlug))?.value
-  const hasListenerSession = verifyListenerSessionToken(eventSlug, channelSlug, listenerSession)
+  const hasListenerSession = contextHasListenerSession(context, eventSlug, channelSlug, {
+    channel: [cookieStore.get(getListenerSessionCookieName(eventSlug, channelSlug))?.value],
+    event: [cookieStore.get(getEventListenerSessionCookieName(eventSlug))?.value],
+  })
   const streamInfo = resolveChannelStreamInfo({ channel: context.channel })
 
   return (
@@ -70,7 +77,7 @@ export default async function ListenPage({ params }: PageProps) {
                 eventTitle={eventTitle}
                 fallbackUrl={streamInfo?.fallbackUrl}
                 hasListenerSession={hasListenerSession}
-                listenerPasswordEnabled={context?.event.listenerPasswordEnabled}
+                listenerPasswordRequired={listenerPasswordRequired(context)}
                 listenerTokenMode={context?.channel.listenerTokenMode}
                 videoEnabled={context.channel.videoEnabled === true}
                 webrtcEnabled={context?.channel.webrtcEnabled}
