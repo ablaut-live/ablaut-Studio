@@ -111,7 +111,7 @@ export function CommandPalette({ items }: CommandPaletteProps) {
 
       {open ? (
         <ModalPortal>
-          <div className="fixed inset-0 z-[10060] flex items-start justify-center px-3 pt-[12vh]" role="presentation">
+          <div className="fixed inset-0 z-[10060] flex items-start justify-center px-3 pt-4 md:pt-[12vh]" role="presentation">
             <button aria-label="Close search" className="us-scrim absolute inset-0" onClick={close} type="button" />
             <div
               aria-label="Jump to"
@@ -133,7 +133,7 @@ export function CommandPalette({ items }: CommandPaletteProps) {
                 value={query}
                 aria-expanded="true"
               />
-              <ul className="max-h-80 overflow-y-auto p-1" id={listId} role="listbox">
+              <ul className="max-h-[min(20rem,45dvh)] overflow-y-auto p-1" id={listId} role="listbox">
                 {results.map((item, index) => (
                   <li
                     aria-selected={index === active}

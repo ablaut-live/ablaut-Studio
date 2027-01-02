@@ -112,7 +112,7 @@ export function Drawer({ children, description, onClose, open, title }: DrawerPr
               borderColor: 'var(--us-border)',
             }}
           >
-            <div>
+            <div className="min-w-0 break-words">
               <p className="text-xs font-semibold uppercase tracking-[0.16em]" style={{ color: 'var(--us-blue-dark)' }}>
                 {title}
               </p>
@@ -133,7 +133,7 @@ export function Drawer({ children, description, onClose, open, title }: DrawerPr
             </button>
           </div>
           <div
-            className="min-h-0 flex-1 overflow-y-auto px-5 py-5"
+            className="us-drawer-body min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-5"
             onChange={() => setDirty(true)}
             onInput={() => setDirty(true)}
             ref={bodyRef}
@@ -142,13 +142,13 @@ export function Drawer({ children, description, onClose, open, title }: DrawerPr
           </div>
 
           {confirming ? (
-            <div className="absolute inset-0 z-10 flex items-center justify-center px-4" role="presentation">
-              <div className="us-scrim absolute inset-0" />
+            <div className="absolute inset-0 z-10 flex overflow-y-auto px-4 py-6" role="presentation">
+              <div className="us-scrim fixed inset-0" />
               <div
                 aria-describedby={`${confirmId}-text`}
                 aria-labelledby={`${confirmId}-title`}
                 aria-modal="true"
-                className="us-modal-card relative w-full max-w-sm px-5 py-5"
+                className="us-modal-card relative m-auto w-full max-w-sm px-5 py-5"
                 role="alertdialog"
               >
                 <h3 className="text-base font-semibold" id={`${confirmId}-title`} style={{ color: 'var(--us-green-dark)' }}>

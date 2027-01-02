@@ -152,7 +152,7 @@ export function EventForm({
         </Field>
       </FormSection>
 
-      <div className="pt-1">
+      <div className="us-form-actions pt-1">
         <button
           className="us-button-primary px-4 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50"
           disabled={!canSubmit}

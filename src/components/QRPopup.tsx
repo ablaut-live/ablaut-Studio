@@ -64,14 +64,14 @@ export function QRPopup({
       {open ? (
         <ModalPortal>
         <div
-          className="us-scrim fixed inset-0 z-50 flex items-center justify-center px-4 py-6"
+          className="us-scrim fixed inset-0 z-50 flex overflow-y-auto px-4 py-6"
           role="dialog"
           aria-modal="true"
           aria-label={`${label} QR code`}
           onClick={() => setOpen(false)}
         >
           <div
-            className="us-modal-card w-full max-w-[min(96vw,560px)] p-5 transition-all duration-200"
+            className="us-modal-card m-auto w-full max-w-[min(96vw,560px)] p-5 transition-all duration-200"
             onClick={(event) => event.stopPropagation()}
           >
             <div className="flex items-center justify-between gap-3">

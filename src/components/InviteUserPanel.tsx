@@ -137,9 +137,11 @@ export function InviteUserPanel({
             </>
           )}
 
-          <button className="us-button-primary px-4 py-2 text-sm font-medium" disabled={pending} type="submit">
-            {pending ? 'Sending...' : 'Send invite'}
-          </button>
+          <div className="us-form-actions">
+            <button className="us-button-primary px-4 py-2 text-sm font-medium" disabled={pending} type="submit">
+              {pending ? 'Sending...' : 'Send invite'}
+            </button>
+          </div>
         </form>
       </Drawer>
     </>

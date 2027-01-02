@@ -133,7 +133,7 @@ export function ChannelForm({
 
       <FormSection title="Expert options">{expertOptions}</FormSection>
 
-      <div className="pt-1">
+      <div className="us-form-actions pt-1">
         <button className="us-button-primary px-4 py-2 text-sm font-medium" type="submit">
           {submitLabel}
         </button>

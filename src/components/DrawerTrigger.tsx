@@ -82,9 +82,11 @@ export function DrawerActionForm({ action, children, submitLabel }: DrawerAction
         </p>
       ) : null}
       {children}
-      <button className="us-button-primary px-4 py-2 text-sm font-medium" disabled={pending} type="submit">
-        {pending ? 'Saving...' : submitLabel}
-      </button>
+      <div className="us-form-actions">
+        <button className="us-button-primary px-4 py-2 text-sm font-medium" disabled={pending} type="submit">
+          {pending ? 'Saving...' : submitLabel}
+        </button>
+      </div>
     </form>
   )
 }
