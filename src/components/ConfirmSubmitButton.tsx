@@ -99,12 +99,12 @@ export function ConfirmSubmitButton({
           <div
             aria-label={title}
             aria-modal="true"
-            className="us-scrim fixed inset-0 z-50 flex items-center justify-center px-4 py-6"
+            className="us-scrim fixed inset-0 z-50 flex overflow-y-auto px-4 py-6"
             onClick={() => setOpen(false)}
             role="dialog"
           >
             <div
-              className="us-modal-card w-full max-w-sm p-5"
+              className="us-modal-card m-auto w-full max-w-sm p-5"
               onClick={(event) => event.stopPropagation()}
             >
               <p className="text-xs font-semibold uppercase tracking-[0.16em]" style={{ color: 'var(--us-danger)' }}>

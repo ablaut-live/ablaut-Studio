@@ -69,7 +69,7 @@ export function EventsHubTable({ events, returnPath, showOrganization = false }:
         description="Update status or delete multiple events at once."
         selectedCount={selectedCount}
       >
-        <form action={bulkEventsAction} className="flex w-max items-center gap-2">
+        <form action={bulkEventsAction} className="flex flex-wrap items-center gap-2">
           <input name="returnPath" type="hidden" value={returnPath} />
           <input name="bulkAction" type="hidden" value={bulkAction} />
           <input name="bulkStatus" type="hidden" value={bulkStatus} />

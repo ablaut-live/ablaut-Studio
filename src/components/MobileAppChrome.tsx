@@ -101,10 +101,11 @@ export function MobileAppChrome({ children, orgName, showSidebar, sidebar, tabOr
 
       <div className="flex flex-1 flex-col pb-16 xl:pb-0">{children}</div>
 
+      {/* Stays below every overlay (z-50 and up): a pop-up must never lose its buttons behind the tab bar. */}
       {tabs.length > 0 ? (
         <nav
           aria-label="Primary"
-          className="us-mobile-tabbar fixed inset-x-0 bottom-0 z-[10030] border-t xl:hidden"
+          className="us-mobile-tabbar fixed inset-x-0 bottom-0 z-30 border-t xl:hidden"
           style={{
             backgroundColor: 'var(--us-card)',
             borderColor: 'var(--us-border)',

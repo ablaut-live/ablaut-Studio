@@ -114,9 +114,11 @@ export function EventAssignmentDrawer({
 
           <EventPermissionFields values={editing?.permissions} />
 
-          <button className="us-button-primary px-4 py-2 text-sm font-medium" type="submit">
-            {pending ? 'Saving...' : editing ? 'Save' : 'Add'}
-          </button>
+          <div className="us-form-actions">
+            <button className="us-button-primary px-4 py-2 text-sm font-medium" type="submit">
+              {pending ? 'Saving...' : editing ? 'Save' : 'Add'}
+            </button>
+          </div>
         </form>
       </Drawer>
     </>

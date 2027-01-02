@@ -95,7 +95,7 @@ export function UsersHubTable({
         description="Choose an action, then apply it to the selected users."
         selectedCount={selectedCount}
       >
-        <form action={bulkUsersAction} className="flex w-max items-center gap-2">
+        <form action={bulkUsersAction} className="flex flex-wrap items-center gap-2">
           <input name="returnPath" type="hidden" value={returnPath} />
           <input name="bulkAction" type="hidden" value={bulkAction} />
           {selectedUserIDs.map((userID) => (

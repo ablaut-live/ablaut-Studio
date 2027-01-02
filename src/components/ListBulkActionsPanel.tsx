@@ -20,7 +20,7 @@ export function ListBulkActionsPanel({
   return (
     <section
       aria-label={title}
-      className="us-panel flex min-h-14 items-center gap-4 px-4 py-2"
+      className="us-panel flex min-h-14 flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2"
     >
       {selectedCount === 0 ? (
         <p className="text-sm" style={{ color: 'var(--us-muted)' }}>
@@ -31,7 +31,7 @@ export function ListBulkActionsPanel({
           <p className="whitespace-nowrap text-sm font-semibold" style={{ color: 'var(--us-green-dark)' }} title={description}>
             {selectedCount} selected
           </p>
-          <div className="min-w-0 flex-1 overflow-x-auto">{children}</div>
+          <div className="min-w-0 flex-1 basis-60">{children}</div>
         </>
       )}
     </section>
